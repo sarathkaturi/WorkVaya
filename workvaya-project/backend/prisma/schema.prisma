@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Strictly 3 main account types enforced at the database layer.
+enum AccountType {
+  CUSTOMER
+  PARTNER
+  PLATFORM_STAFF
+}
+
+model User {
+  id                  String      @id @default(uuid())
+  workVayaId          String      @unique @map("workvaya_id")
+  name                String
+  email               String?     @unique
+  phone               String?     @unique
+  passwordHash        String?     @map("password_hash")
+  accountType         AccountType @default(CUSTOMER) @map("account_type")
+  partnerCapabilities Json        @default("[]") @map("partner_capabilities")
+  staffProfile        String?     @map("staff_profile")
+  isSuspended         Boolean     @default(false) @map("is_suspended")
+  createdAt           DateTime    @default(now()) @map("created_at")
+  updatedAt           DateTime    @updatedAt @map("updated_at")
+
+  avatarMediaId       String?     @map("avatar_media_id")
+  sessions            UserSession[]
+  auditLogs           AuditLog[]
+  mediaAssets         MediaAsset[]
+
+  @@map("users")
+}
+
+// Strictly metadata + private object storage keys; never stores image binaries in Postgres.
+enum MediaPurpose {
+  PROFILE_AVATAR
+  BUSINESS_LOGO
+  PRODUCT_LISTING
+  VEHICLE_CONDITION
+  PROPERTY_TRAVEL
+  WORKPLACE_JOB
+  PORTFOLIO_ITEM
+  COURSE_MATERIAL
+  VENUE_EVENT
+  SERVICE_BEFORE
+  SERVICE_AFTER
+  REPAIR_EVIDENCE
+  DELIVERY_PICKUP
+  DELIVERY_DROPOFF
+  WORK_COMPLETION
+  BOOKING_REFERENCE
+  CHAT_ATTACHMENT
+  INCIDENT_REPORT
+  RETURN_DISPUTE
+  VERIFICATION_DOC
+  HEALTHCARE_PRIVATE
+}
+
+enum MediaVisibility {
+  PUBLIC_PROFILE
+  SCOPED_TRANSACTION
+  PRIVATE_EVIDENCE
+  RESTRICTED_DOCUMENT
+  RESTRICTED_HEALTHCARE
+}
+
+enum MediaStatus {
+  PENDING
+  ACTIVE
+  QUARANTINED
+  DELETED
+}
+
+model MediaAsset {
+  id                String          @id @default(uuid())
+  ownerId           String          @map("owner_id")
+  entityRef         String          @map("entity_ref")
+  purpose           MediaPurpose
+  visibility        MediaVisibility @default(SCOPED_TRANSACTION)
+  categoryId        String?         @map("category_id")
+  storageKey        String          @unique @map("storage_key")
+  optimizedKey      String?         @map("optimized_key")
+  thumbnailKey      String?         @map("thumbnail_key")
+  originalName      String          @map("original_name")
+  mimeType          String          @map("mime_type")
+  sizeBytes         Int             @map("size_bytes")
+  widthPx           Int             @default(0) @map("width_px")
+  heightPx          Int             @default(0) @map("height_px")
+  sha256Hash        String          @map("sha256_hash")
+  idempotencyKey    String?         @unique @map("idempotency_key")
+  aiAnalysisOptIn   Boolean         @default(false) @map("ai_analysis_opt_in")
+  retentionUntil    DateTime?       @map("retention_until")
+  status            MediaStatus     @default(ACTIVE)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+  deletedAt         DateTime?       @map("deleted_at")
+
+  owner             User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, purpose])
+  @@index([entityRef, status])
+  @@index([ownerId, entityRef, sha256Hash])
+  @@map("media_assets")
+}
+
+model UserSession {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  tokenHash   String    @unique @map("token_hash")
+  deviceLabel String    @map("device_label")
+  revokedAt   DateTime? @map("revoked_at")
+  expiresAt   DateTime  @map("expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_sessions")
+}
+
+model Category {
+  id           String   @id
+  slug         String   @unique
+  name         String
+  workflowType String   @map("workflow_type")
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0) @map("sort_order")
+
+  @@map("categories")
+}
+
+model IdempotencyRecord {
+  key          String   @id
+  userId       String   @map("user_id")
+  endpoint     String
+  responseCode Int      @map("response_code")
+  responseBody Json     @map("response_body")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("idempotency_records")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?  @map("actor_id")
+  action    String
+  targetRef String?  @map("target_ref")
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  actor     User?    @relation(fields: [actorId], references: [id])
+
+  @@map("audit_logs")
+}

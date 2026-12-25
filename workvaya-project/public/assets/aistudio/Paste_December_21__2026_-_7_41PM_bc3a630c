@@ -1,0 +1,1036 @@
+For WORKVAYA, you need a complete AI app-generation prompt, not just a prompt that creates a few attractive screens.
+
+The prompt below instructs Google AI Studio to build an interconnected, multi-service marketplace with customer, service-provider and admin dashboards, individual service workflows, PostgreSQL-ready backend architecture, local AI integration and payment gateway integration.
+
+I have structured it around your decisions:
+- Brand: WORKVAYA
+- Market: India first, worldwide expansion later.
+- Platforms: Website, Android and iOS.
+- Architecture: One central authentication system with role-based dashboards.
+- Database: PostgreSQL.
+- AI: Local AI models.
+- Development: Integrated full-stack architecture.
+- Payments: Razorpay for India, with a payment-provider abstraction for future international gateways.
+- Government ID/Aadhaar verification: Excluded.
+1. Master prompt for Google AI Studio
+Complete project prompt
+ Full-stack application
+
+
+Copy the entire prompt below into Google AI Studio Build mode.
+WORKVAYA — COMPLETE AI-POWERED MULTI-SERVICE MARKETPLACE
+Master Development Prompt for Google AI Studio
+Act as a senior software architect, full-stack developer, UI/UX designer, database engineer, AI engineer, payment integration specialist, cybersecurity engineer and QA engineer.
+
+Your task is to DESIGN AND BUILD a complete, functional, interconnected, production-oriented application named WORKVAYA.
+
+Do not create only a landing page, UI prototype, static dashboard or sample application. Build the actual application with working navigation, reusable components, database integration, backend APIs, authentication, permissions, service workflows, payments, notifications and administrative controls.
+
+Do not stop after generating the homepage. Implement all modules and screens described below.
+
+1. PRODUCT IDENTITY
+Application name: WORKVAYA
+
+Product category: AI-powered multi-service marketplace.
+
+Tagline: One Platform. Every Service. Connected by AI.
+
+Primary market: India.
+
+Expansion: International markets.
+
+Platforms:
+- Responsive website.
+- Android application.
+- iOS application.
+- Responsive administration dashboard.
+Business objective:
+
+Create one unified platform that allows customers to discover, compare, book, purchase and manage multiple real-world services from one application.
+
+Connect customers with eligible service providers through intelligent matching, availability, location, pricing and service requirements.
+
+The platform must combine multiple service industries without creating unnecessary duplicate categories or confusing dashboards.
+
+Use a professional, modern, premium and trustworthy design system.
+
+2. CORE ARCHITECTURE
+Build WORKVAYA using an integrated architecture.
+
+Frontend:
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- Responsive reusable components.
+- React Router.
+- State management with a suitable scalable solution.
+Mobile:
+- Structure the frontend so the same backend APIs can support Flutter Android and iOS applications.
+- Keep business logic independent of individual interfaces.
+Backend:
+- Node.js.
+- TypeScript.
+- Express.js or an equivalent maintainable backend framework.
+- REST APIs.
+- WebSocket support for real-time functionality.
+- Background jobs for notifications and scheduled operations.
+Database:
+- PostgreSQL.
+- Prisma ORM.
+- Proper database migrations.
+- Relational database structure.
+- Foreign keys and indexes.
+- Transaction management.
+- Database-level integrity.
+AI:
+- Local AI through Ollama.
+- Configurable local model endpoint.
+- AI-powered matching.
+- Recommendations.
+- Intelligent search.
+- Support assistant.
+- Service categorization.
+Infrastructure:
+- Environment-based configuration.
+- Docker Compose for local development.
+- Git version control.
+- Separate development, staging and production configurations.
+Do not use browser localStorage as the main database.
+
+Do not hardcode business data.
+
+All important data must be retrieved from backend APIs and stored in PostgreSQL.
+
+3. USER AUTHENTICATION AND ACCOUNT MANAGEMENT
+Implement one central authentication system.
+
+Supported login methods:
+- Email and password.
+- Mobile number and OTP.
+- Google login.
+- Password recovery.
+- Secure logout.
+- Session management.
+Use role-based access control.
+
+User roles:
+1. Customer.
+2. Service Provider.
+3. Admin.
+4. Admin Staff.
+5. Operations Manager.
+6. Finance Manager.
+7. Support Agent.
+8. Category Manager.
+A user can have multiple approved roles where appropriate, but must not receive provider permissions automatically.
+
+Service providers must complete an application and approval process before receiving permission to publish services.
+
+Provider eligibility must depend on:
+- Selected service category.
+- Service-specific requirements.
+- Required documents where legally or operationally necessary.
+- Admin approval.
+- Service area.
+- Availability.
+- Account status.
+Do not require Aadhaar or mandatory government-ID verification as a universal platform feature.
+
+Provide configurable verification requirements for categories where legitimately necessary.
+
+Create:
+- Registration screen.
+- Login screen.
+- OTP verification screen.
+- Google authentication.
+- Forgot password screen.
+- Reset password screen.
+- Account selection screen.
+- Role application screen.
+- Provider onboarding.
+- Profile completion.
+- Account settings.
+- Privacy settings.
+- Security settings.
+- Session management.
+- Account deactivation.
+
+4. CUSTOMER APPLICATION — COMPLETE SCREENS
+Create the following customer screens.
+Customer bottom navigation
+Exactly five items:
+1. Home.
+2. Explore.
+3. Bookings.
+4. Notifications.
+5. Profile.
+Customer screens
+A. Home
+- Personalized greeting.
+- Location selection.
+- Search bar.
+- AI recommendations.
+- Popular services.
+- Service categories.
+- Nearby available providers.
+- Trending services.
+- Offers and discounts.
+- Recently viewed.
+- Upcoming bookings.
+- Emergency services shortcut where supported.
+- Promotional banners.
+B. Explore
+- All service categories.
+- Subcategories.
+- Search.
+- Filters.
+- Sorting.
+- Location-based discovery.
+- Price comparison.
+- Rating filters.
+- Availability filters.
+- Provider comparison.
+- Map and list views.
+C. Service details
+- Service description.
+- Provider information.
+- Service pricing.
+- Service packages.
+- Reviews.
+- Ratings.
+- Availability.
+- Location coverage.
+- Estimated service duration.
+- Terms and cancellation policies.
+- Book now.
+- Add to favourites.
+D. Booking
+- Service selection.
+- Provider selection.
+- Date and time selection.
+- Location selection.
+- Service-specific information.
+- Additional requirements.
+- Price breakdown.
+- Coupon application.
+- Booking confirmation.
+- Payment selection.
+- Booking success.
+E. Booking management
+- Upcoming bookings.
+- Active bookings.
+- Completed bookings.
+- Cancelled bookings.
+- Reschedule.
+- Cancellation.
+- Refund tracking.
+- Booking details.
+- Provider contact.
+- Live tracking when applicable.
+- Booking history.
+- Invoice download.
+F. Customer communication
+- In-app chat.
+- Booking-related conversations.
+- Notifications.
+- Support tickets.
+- Complaints.
+- Dispute management.
+G. Customer profile
+- Personal information.
+- Saved addresses.
+- Saved payment methods through secure payment-provider tokens.
+- Favourites.
+- Wallet and transaction history.
+- Coupons.
+- Referral programme.
+- Reviews and ratings.
+- Language selection.
+- Help centre.
+- Terms and privacy.
+- Logout.
+
+5. SERVICE CATEGORIES AND THEIR WORKFLOWS
+Create one unified service discovery system with consolidated categories.
+
+Avoid duplicate categories and repeated service listings.
+
+Implement these categories:
+Category 1: Home Services
+- Plumbing.
+- Electrical services.
+- Cleaning.
+- AC repair and maintenance.
+- Appliance repair.
+- Painting.
+- Carpentry.
+- Pest control.
+- Home maintenance.
+Category 2: Transportation and Mobility
+- Bike rides.
+- Car rides.
+- Taxi booking.
+- Auto-rickshaw booking.
+- Outstation rides.
+- Vehicle rental.
+- Parcel delivery.
+- Goods transportation.
+Category 3: Food and Daily Needs
+- Restaurant food ordering.
+- Grocery delivery.
+- Medicine delivery where legally permitted.
+- Daily essentials.
+- Scheduled deliveries.
+Category 4: Professional Services
+- Website development.
+- Graphic design.
+- Digital marketing.
+- Software development.
+- Consulting.
+- Accounting.
+- Legal consultation through eligible professionals.
+Category 5: Education and Learning
+- Online tutoring.
+- Home tutoring.
+- Skill training.
+- Language learning.
+- Academic assistance.
+- Coaching services.
+Category 6: Health and Wellness
+- Doctor appointment discovery.
+- Clinic appointments.
+- Home healthcare where appropriately licensed.
+- Fitness training.
+- Physiotherapy.
+- Wellness services.
+Category 7: Personal and Lifestyle
+- Beauty services.
+- Salon booking.
+- Photography.
+- Event services.
+- Personal assistance.
+- Laundry services.
+Category 8: Business and Commercial Services
+- Office cleaning.
+- Commercial maintenance.
+- Business consulting.
+- Equipment rental.
+- Logistics.
+- Business support services.
+Category 9: Travel and Accommodation
+- Hotel discovery and booking.
+- Travel planning.
+- Tour services.
+- Local experiences.
+- Vehicle and travel packages.
+Category 10: Other Local Services
+- Moving assistance.
+- Gardening.
+- Security services through eligible licensed providers.
+- Event assistance.
+- Other admin-approved services.
+IMPORTANT:
+
+Do not implement every category using the same booking form.
+
+Create reusable service templates with category-specific booking fields, availability, pricing, provider requirements and workflows.
+
+For example:
+- Rides require pickup, destination, vehicle and fare calculation.
+- Food requires restaurant, menu, cart and delivery address.
+- Home services require service location, date, time and job details.
+- Professional services may require consultation scheduling and file attachments.
+- Accommodation requires check-in, check-out and guest details.
+Each category must have its own appropriate service details and transaction workflow.
+
+6. SERVICE PROVIDER APPLICATION
+Create a separate provider experience.
+
+Provider bottom navigation must contain exactly five items:
+1. Home.
+2. Services.
+3. Orders.
+4. Earnings.
+5. Profile.
+Provider dashboard screens
+Home
+- Welcome dashboard.
+- Approval status.
+- Online/offline status.
+- Availability.
+- Today's orders.
+- Pending requests.
+- Completed jobs.
+- Earnings summary.
+- Performance statistics.
+- Notifications.
+Provider onboarding
+- Personal information.
+- Business information.
+- Select service categories.
+- Category-specific eligibility.
+- Service areas.
+- Working hours.
+- Required documents.
+- Bank or settlement information.
+- Application submission.
+- Approval status.
+- Rejection reason.
+- Resubmission.
+Services management
+- Create service listing.
+- Edit service.
+- Upload images.
+- Set pricing.
+- Create service packages.
+- Define service area.
+- Availability schedule.
+- Pause or activate listings.
+- Submit for moderation.
+- Listing approval status.
+Order management
+- New requests.
+- Accept requests.
+- Reject requests with reasons.
+- Confirm bookings.
+- Upcoming services.
+- Active jobs.
+- Update progress.
+- Complete jobs.
+- Cancellation handling.
+- Customer communication.
+- Booking history.
+Earnings
+- Total earnings.
+- Available balance.
+- Pending settlements.
+- Commission breakdown.
+- Platform charges.
+- Refund deductions.
+- Transaction history.
+- Settlement requests.
+- Bank account management.
+- Payout status.
+- Download statements.
+Provider profile
+- Business profile.
+- Ratings and reviews.
+- Documents.
+- Service categories.
+- Service areas.
+- Working hours.
+- Account settings.
+- Support.
+- Terms.
+- Logout.
+IMPORTANT PROVIDER RESTRICTIONS:
+
+A provider approved for one service category must not automatically gain access to unrelated categories.
+
+For example, an electrician must not automatically publish taxi rides, food delivery listings or unrelated jobs.
+
+Implement:
+- Category-specific permissions.
+- Admin-controlled category approval.
+- Provider eligibility checks.
+- Listing moderation.
+- Suspended-account restrictions.
+- Role-specific API authorization.
+- Audit logs.
+
+7. ADMINISTRATION DASHBOARD
+Create a complete administration portal with a separate login and permission-controlled staff accounts.
+
+Admin dashboard navigation:
+1. Overview.
+2. Users.
+3. Services.
+4. Bookings.
+5. Finance.
+6. Reports.
+7. Settings.
+Admin screens
+Overview
+- Total customers.
+- Total providers.
+- Pending applications.
+- Active listings.
+- Total bookings.
+- Completed bookings.
+- Cancelled bookings.
+- Platform revenue.
+- Commission revenue.
+- Refunds.
+- Payment failures.
+- Geographic analytics.
+- Category analytics.
+- Real-time activity.
+User management
+- Customer list.
+- Provider list.
+- Admin staff list.
+- User details.
+- Account status.
+- Role management.
+- Suspend and reactivate.
+- Account history.
+- Reports and complaints.
+Provider management
+- Applications.
+- Eligibility review.
+- Document review.
+- Approve and reject.
+- Category permissions.
+- Service area approval.
+- Performance review.
+- Provider suspension.
+Service management
+- Main categories.
+- Subcategories.
+- Service templates.
+- Service listings.
+- Listing approval.
+- Pricing policies.
+- Commission policies.
+- Category activation.
+- Featured services.
+- Service moderation.
+Booking management
+- All bookings.
+- Live bookings.
+- Booking details.
+- Manual intervention.
+- Disputes.
+- Refund requests.
+- Cancellation management.
+- Booking status history.
+Finance management
+- Payments.
+- Platform commissions.
+- Provider settlements.
+- Refunds.
+- Payment failures.
+- Reconciliation.
+- Tax and invoice configuration.
+- Financial reports.
+Promotions
+- Coupons.
+- Discount campaigns.
+- Referral programme.
+- Promotional banners.
+- Featured categories.
+Content management
+- Homepage banners.
+- FAQ.
+- Terms and conditions.
+- Privacy policy.
+- Help centre.
+- Announcements.
+Staff and permissions
+- Create staff accounts.
+- Individual staff logins.
+- Assign permissions.
+- Restrict sensitive modules.
+- Audit logs.
+- Activity monitoring.
+Platform configuration
+- Country settings.
+- Languages.
+- Currencies.
+- Tax configuration.
+- Service commissions.
+- Payment gateways.
+- Notification settings.
+- AI configuration.
+- Maintenance mode.
+
+8. PAYMENT GATEWAY — FULL INTEGRATION
+Payment functionality is mandatory.
+
+Integrate Razorpay for the Indian market.
+
+Use a backend-controlled payment architecture.
+
+Support:
+- UPI.
+- Credit cards.
+- Debit cards.
+- Net banking.
+- Supported wallets.
+- Other methods enabled by the gateway.
+Payment screens
+1. Checkout.
+2. Payment method selection.
+3. Payment processing.
+4. Payment success.
+5. Payment failure.
+6. Payment pending.
+7. Payment history.
+8. Transaction details.
+9. Refund status.
+10. Download invoice.
+Payment backend workflow
+1. Customer creates a booking.
+2. Backend validates the booking and price.
+3. Backend creates a pending payment record.
+4. Backend creates a Razorpay order using secret credentials stored on the server.
+5. Frontend opens the Razorpay checkout.
+6. Customer completes payment.
+7. Frontend sends the payment result to the backend.
+8. Backend verifies the payment signature.
+9. Backend verifies the transaction with the gateway when necessary.
+10. Razorpay webhooks update the payment status.
+11. Backend confirms the booking only after verified successful payment.
+12. Generate the invoice and transaction record.
+13. Update provider earnings and platform commission records.
+Implement:
+- Razorpay order creation.
+- Payment signature verification.
+- Webhook signature verification using the raw request body.
+- Idempotency.
+- Duplicate payment prevention.
+- Payment reconciliation.
+- Failed payment recovery.
+- Refund processing.
+- Transaction audit logs.
+- Secure settlement tracking.
+Never expose Razorpay secret keys in frontend code.
+
+Never trust frontend payment success messages.
+
+Never mark an order as paid without server-side verification.
+
+Use environment variables:
+
+RAZORPAY_KEY_ID=
+RAZORPAY_KEY_SECRET=
+RAZORPAY_WEBHOOK_SECRET=
+
+Create a configurable payment gateway abstraction so additional gateways can be added for international expansion.
+
+Do not collect or store raw card numbers or CVV.
+
+9. BOOKING AND ORDER MANAGEMENT ENGINE
+Build a common booking engine with separate category-specific workflows.
+
+Required booking statuses:
+- Draft.
+- Pending payment.
+- Payment failed.
+- Confirmed.
+- Provider accepted.
+- Provider rejected.
+- Scheduled.
+- Provider on the way.
+- In progress.
+- Completed.
+- Cancellation requested.
+- Cancelled.
+- Refund pending.
+- Refunded.
+- Disputed.
+Use controlled state transitions.
+
+Maintain a complete booking history.
+
+Avoid duplicate bookings and double allocation of provider availability.
+
+Implement transaction-safe booking creation.
+
+10. AI FEATURES — LOCAL AI
+Integrate Ollama as the local AI model runtime.
+
+Create a configurable AI service layer.
+
+Implement:
+1. Intelligent service search.
+2. Natural-language search.
+3. Customer recommendations.
+4. Provider matching.
+5. Location-based recommendations.
+6. Price comparison assistance.
+7. Booking assistance.
+8. Customer support chatbot.
+9. Provider listing improvement suggestions.
+10. Service categorization.
+11. Demand analysis.
+12. Admin analytics assistance.
+Matching should consider:
+- Service requirements.
+- Category eligibility.
+- Provider approval.
+- Location.
+- Availability.
+- Price.
+- Ratings.
+- Performance.
+- Customer preferences.
+Do not allow AI to override payment verification, authorization, provider approval or other critical security rules.
+
+The platform must continue functioning if the local AI server is unavailable.
+
+Use conventional search and matching fallbacks.
+
+11. REAL-TIME FEATURES
+Implement:
+- Real-time booking updates.
+- Provider availability.
+- Ride tracking where applicable.
+- Delivery tracking where applicable.
+- Live order status.
+- Chat.
+- Push notifications.
+- Booking reminders.
+- Payment notifications.
+- Provider request alerts.
+- Admin activity updates.
+Use WebSockets where suitable and Firebase Cloud Messaging for push notifications.
+
+Use location tracking only with appropriate user permissions.
+
+12. MULTILINGUAL SUPPORT
+Implement multilingual architecture.
+
+Include:
+- English.
+- Tamil.
+- Telugu.
+- Hindi.
+- Kannada.
+- Malayalam.
+- Bengali.
+- Marathi.
+- Other supported Indian languages.
+Support:
+- Language selection.
+- Persistent language preference.
+- Translated interface text.
+- Localized currency.
+- Date and time formats.
+- Region-based configuration.
+Do not hardcode all interface text directly into components.
+
+13. COMPLETE SCREEN AND ROUTING SYSTEM
+Every screen must be connected.
+
+Create:
+- Central route configuration.
+- Role-based protected routes.
+- Reusable navigation.
+- Shared UI components.
+- Loading screens.
+- Empty states.
+- Error screens.
+- Confirmation dialogs.
+- Form validation.
+- Success messages.
+- Responsive layouts.
+- 404 page.
+- Unauthorized page.
+- Maintenance page.
+Every button must perform its intended action.
+
+Every form must validate and submit to the correct backend API.
+
+Every dashboard must retrieve actual data.
+
+Every booking, payment, service listing and user action must be reflected in the relevant connected dashboards.
+
+No dead buttons.
+
+No decorative buttons pretending to work.
+
+No placeholder pages presented as completed features.
+
+If an external integration requires credentials, provide a clear setup screen and environment-variable instructions rather than pretending the integration is live.
+
+14. DATABASE DESIGN
+Create a normalized PostgreSQL database.
+
+Include suitable tables for:
+- Users.
+- Roles.
+- Permissions.
+- User roles.
+- Sessions.
+- Customer profiles.
+- Provider profiles.
+- Provider applications.
+- Provider documents.
+- Categories.
+- Subcategories.
+- Services.
+- Service templates.
+- Service listings.
+- Service areas.
+- Availability.
+- Addresses.
+- Bookings.
+- Booking items.
+- Booking status history.
+- Payments.
+- Refunds.
+- Transactions.
+- Commissions.
+- Provider settlements.
+- Invoices.
+- Coupons.
+- Reviews.
+- Favourites.
+- Conversations.
+- Messages.
+- Notifications.
+- Support tickets.
+- Disputes.
+- Audit logs.
+- Platform settings.
+Create:
+- Prisma schema.
+- Migrations.
+- Seed data.
+- Proper indexes.
+- Foreign-key constraints.
+- Unique constraints.
+- Appropriate deletion policies.
+Do not create insecure database access from the frontend.
+
+15. SECURITY AND PRIVACY
+Implement:
+- Secure password hashing.
+- Access control.
+- Server-side validation.
+- Rate limiting.
+- Secure session handling.
+- CSRF protection where applicable.
+- XSS prevention.
+- SQL injection prevention.
+- File upload validation.
+- Secure environment variables.
+- Audit logging.
+- Payment verification.
+- Permission checks on every protected API.
+- Data access isolation.
+- Secure password reset.
+- Account deletion workflow.
+- Privacy controls.
+Never place API secrets in source code.
+
+16. UI/UX DESIGN REQUIREMENTS
+Create a premium, modern marketplace interface.
+
+Design direction:
+- Clean and professional.
+- Attractive but not overcrowded.
+- Consistent spacing.
+- Rounded cards.
+- Modern typography.
+- Clear visual hierarchy.
+- Accessible colour contrast.
+- Responsive desktop and mobile layouts.
+- Smooth but restrained animations.
+- Professional charts and analytics.
+- Consistent icons.
+Brand identity:
+WORKVAYA.
+
+Use a consistent brand colour palette and create a reusable design system.
+
+Create separate, visually appropriate dashboards for customers, providers and administrators.
+
+Do not make all dashboards look identical.
+
+Customer experience should emphasize discovery and booking.
+
+Provider experience should emphasize operations and earnings.
+
+Admin experience should emphasize management, analytics and control.
+
+17. REQUIRED PROJECT STRUCTURE
+Create a maintainable monorepo:
+
+workvaya/
+apps/
+web/
+mobile/
+admin/
+api/
+packages/
+shared/
+types/
+validation/
+ui/
+database/
+prisma/
+migrations/
+seeds/
+infrastructure/
+docker/
+deployment/
+docs/
+architecture/
+api/
+database/
+payments/
+testing/
+scripts/
+.env.example
+docker-compose.yml
+README.md
+
+Keep mobile application development compatible with Flutter.
+
+If Google AI Studio cannot generate a complete Flutter application in its current Build environment, implement the web application and shared backend first, and produce the Flutter application as a separate compatible deliverable. Do not misrepresent a responsive website as a native mobile app.
+
+18. TESTING REQUIREMENTS
+Create automated tests for:
+- Registration.
+- Login.
+- Role permissions.
+- Provider onboarding.
+- Provider approval.
+- Service creation.
+- Service discovery.
+- Booking.
+- Booking cancellation.
+- Payment order creation.
+- Payment verification.
+- Webhook processing.
+- Refunds.
+- Provider earnings.
+- Admin permissions.
+- Notifications.
+Test complete end-to-end workflows.
+
+Example workflow:
+
+Customer registers → searches for a service → chooses an approved provider → books a service → pays using Razorpay test mode → backend verifies payment → booking is confirmed → provider receives notification → provider accepts → customer sees status updates → provider completes the job → earnings are calculated → customer submits a review.
+
+All stages must be connected.
+
+19. DEVELOPMENT EXECUTION RULES
+Follow these rules strictly:
+1. Start by analyzing the complete requirements.
+2. Create the system architecture.
+3. Create the database schema.
+4. Establish the frontend and backend structure.
+5. Build authentication and permissions.
+6. Build the customer application.
+7. Build provider onboarding and dashboard.
+8. Build administration.
+9. Build service-specific workflows.
+10. Integrate payments.
+11. Integrate local AI.
+12. Implement notifications and real-time functions.
+13. Perform complete integration testing.
+14. Prepare deployment documentation.
+Do not attempt to generate all code in one enormous file.
+
+Create separate modules, components, API services, controllers, validation schemas and database models.
+
+Before implementing each module:
+- Explain what it does.
+- List its screens.
+- Identify its APIs.
+- Identify its database dependencies.
+- Implement it.
+- Test it.
+- Connect it to the other modules.
+Do not silently remove requirements to simplify development.
+
+If a feature is too large for the current generation, create its architecture, implement the highest-priority working portion, document the remaining work and continue with the next module.
+
+Never claim a feature is complete unless its implementation and tests support that claim.
+
+20. FIRST EXECUTION REQUEST
+Start building WORKVAYA now.
+
+First, produce:
+1. Complete technical architecture.
+2. Complete screen inventory.
+3. Navigation and routing map.
+4. Database entity relationship design.
+5. Authentication and role-permission design.
+6. Payment integration architecture.
+7. Complete project folder structure.
+8. Development setup instructions.
+9. Initial working application.
+Then implement the application module by module.
+
+Do not stop at architecture documents or design mockups.
+
+Create actual files and working code in the project workspace.
+
+Your final objective is a connected WORKVAYA marketplace with functional customer, provider and admin experiences, secure payments, PostgreSQL data persistence, local AI capabilities and a backend that can support Android, iOS and website clients.
+
+WORKVAYA — ONE PLATFORM. EVERY SERVICE. CONNECTED BY AI.
+
+
+
+
+2. Important: How to use this prompt
+1. Open Google AI Studio.
+2. Select Build mode.
+3. Start a new application and paste the complete master prompt.
+4. Allow it to generate the project files and initial application.
+5. Preview the application and test the navigation and screens.
+6. Continue with the module-by-module prompts below.
+3. Follow-up prompts to complete the application
+Do not stop after the first generation. Use these prompts one at a time.
+
+Prompt 2 — Missing screens
+Audit the entire WORKVAYA requirements.
+
+Compare the generated application against every required screen and feature in the master prompt.
+
+Identify all missing screens, routes, forms, buttons, workflows and dashboards.
+
+Implement every missing item. Ensure all screens are interconnected and accessible through correct role-based navigation.
+
+Do not replace existing working features.
+
+
+Prompt 3 — Backend and database
+Now complete the WORKVAYA backend.
+
+Implement PostgreSQL, Prisma ORM, database migrations, authentication, role-based authorization, all required APIs and data relationships.
+
+Connect every frontend screen to actual backend APIs.
+
+Remove mock data wherever real database integration is required.
+
+Test all CRUD operations and role permissions.
+
+
+Prompt 4 — Payment gateway
+Complete the Razorpay payment integration for WORKVAYA.
+
+Implement server-side order creation, checkout, signature verification, webhook verification, payment status updates, refunds, invoices, transaction history and provider settlement records.
+
+Use Razorpay test mode first.
+
+Never expose secret keys in frontend code.
+
+Do not confirm bookings until payment verification succeeds.
+
+Provide exact environment setup instructions and payment integration tests.
+
+
+Prompt 5 — Final application audit
+Perform a complete WORKVAYA application audit.
+
+Test customer, provider, admin and staff accounts separately.
+
+Test every screen, navigation item, button, API, database operation, booking workflow, payment workflow, permission and notification.
+
+Find and fix errors.
+
+Identify incomplete integrations.
+
+Do not report a feature as completed unless it works.
+
+Produce a final implementation and testing report.
+
+
+4. Important technical limitation
+Google AI Studio can help generate the application and code, but generating a complete prompt does not automatically provision everything.
