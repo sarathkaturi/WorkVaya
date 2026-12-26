@@ -19,6 +19,27 @@ android {
     versionCode = 1
     versionName = "1.0"
 
+    buildConfigField(
+      "String",
+      "WORKVAYA_API_BASE_URL",
+      run {
+        val envFile = rootProject.file(".env")
+        val fromFile = if (envFile.exists()) {
+          envFile.readLines()
+            .firstOrNull { it.trim().startsWith("WORKVAYA_API_BASE_URL=") }
+            ?.substringAfter("=")
+            ?.trim()
+            ?.trim('"')
+        } else null
+        val resolved = (fromFile?.takeIf { it.isNotBlank() } ?: System.getenv("WORKVAYA_API_BASE_URL").orEmpty())
+          .trim()
+          .trim('"')
+          .replace("\\", "\\\\")
+          .replace("\"", "\\\"")
+        "\"$resolved\""
+      }
+    )
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -76,6 +97,7 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("WORKVAYA_API_BASE_URL")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -108,15 +130,14 @@ dependencies {
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
-  // Uncomment to use Firestore:
-  // implementation(libs.firebase.firestore)
+  // Firestore (uses BoM version):
+  implementation(libs.firebase.firestore)
 
-  // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
-  // Sign-In via Credential Manager:
-  // implementation(libs.firebase.auth)
-  // implementation(libs.androidx.credentials)
-  // implementation(libs.androidx.credentials.play.services)
-  // implementation(libs.googleid)
+  // Firebase Auth and Google Sign-In via Credential Manager (uses BoM for firebase-auth):
+  implementation(libs.firebase.auth)
+  implementation(libs.androidx.credentials)
+  implementation(libs.androidx.credentials.play.services)
+  implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.firebase.appcheck.debug)
   implementation(libs.kotlinx.coroutines.android)
@@ -125,6 +146,7 @@ dependencies {
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
+  implementation(libs.maplibre.android)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)

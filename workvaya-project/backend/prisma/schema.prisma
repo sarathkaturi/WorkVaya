@@ -28,12 +28,96 @@ model User {
   createdAt           DateTime    @default(now()) @map("created_at")
   updatedAt           DateTime    @updatedAt @map("updated_at")
 
+  firebaseUid         String?     @unique @map("firebase_uid")
+  providerEnabled     Boolean     @default(false) @map("provider_enabled")
+  publicArea          String      @default("") @map("public_area")
+  publicHeadline      String      @default("") @map("public_headline")
+  publicExperience    String      @default("") @map("public_experience")
+  publicSkills        Json        @default("[]") @map("public_skills")
+  serviceRequirements ServiceRequirement[]
+  requirementResponses RequirementResponse[]
   avatarMediaId       String?     @map("avatar_media_id")
+  emailVerifiedAt     DateTime?   @map("email_verified_at")
+  phoneVerifiedAt     DateTime?   @map("phone_verified_at")
+  passwordChangedAt   DateTime?   @map("password_changed_at")
   sessions            UserSession[]
   auditLogs           AuditLog[]
   mediaAssets         MediaAsset[]
+  otpChallenges       OtpChallenge[]
+  passwordResetTokens PasswordResetToken[]
+  inAppNotifications  InAppNotification[]
+  notificationPref    NotificationPreference?
+  notificationLogs    NotificationLog[]
+  serviceListings     ServiceListing[]
+  bookings            Booking[] @relation("CustomerBookings")
+  providerBookings    Booking[] @relation("ProviderBookings")
+  paymentTransactions PaymentTransaction[]
 
   @@map("users")
+}
+
+model ServiceListing {
+  id           String   @id @default(uuid())
+  providerId   String   @map("provider_id")
+  title        String
+  category     String
+  description  String
+  price        Float
+  pricingType  String   @map("pricing_type")
+  estimatedDuration String @default("") @map("estimated_duration")
+  location     String   @default("")
+  photoPaths   Json     @default("[]") @map("photo_paths")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  provider     User     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+
+  @@map("service_listings")
+}
+
+model Booking {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  serviceId     String   @map("service_id")
+  serviceTitle  String   @map("service_title")
+  providerId    String   @map("provider_id")
+  providerName  String   @map("provider_name")
+  amount        Float
+  status        String   @default("pending")
+  date          String
+  time          String
+  address       String
+  notes         String?
+  paymentId     String?  @map("payment_id")
+  paymentMethod String   @default("UPI") @map("payment_method")
+  invoiceNumber String   @unique @map("invoice_number")
+  requestKey    String?  @unique @map("request_key")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user          User     @relation("CustomerBookings", fields: [userId], references: [id], onDelete: Cascade)
+  provider      User     @relation("ProviderBookings", fields: [providerId], references: [id], onDelete: Restrict)
+  service       ServiceListing @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@map("bookings")
+}
+
+model PaymentTransaction {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  orderId       String   @unique @map("order_id")
+  paymentId     String?  @unique @map("payment_id")
+  amountInr     Float    @map("amount_inr")
+  status        String   @default("created")
+  method        String   @default("UPI")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("payment_transactions")
 }
 
 // Strictly metadata + private object storage keys; never stores image binaries in Postgres.
@@ -155,4 +239,149 @@ model AuditLog {
   actor     User?    @relation(fields: [actorId], references: [id])
 
   @@map("audit_logs")
+}
+
+// ---------------- Account Recovery, OTP & Notifications ----------------
+
+enum OtpPurpose {
+  EMAIL_VERIFY
+  PHONE_VERIFY
+  LOGIN_OTP
+  PASSWORD_RESET
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+  PUSH
+  IN_APP
+}
+
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  SKIPPED_UNCONFIGURED
+}
+
+model OtpChallenge {
+  id            String              @id @default(uuid())
+  userId        String?             @map("user_id")
+  channel       NotificationChannel
+  purpose       OtpPurpose
+  recipient     String
+  codeHash      String              @map("code_hash")
+  attemptCount  Int                 @default(0) @map("attempt_count")
+  maxAttempts   Int                 @default(5) @map("max_attempts")
+  consumedAt    DateTime?           @map("consumed_at")
+  invalidatedAt DateTime?           @map("invalidated_at")
+  expiresAt     DateTime            @map("expires_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  user          User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recipient, purpose, createdAt])
+  @@index([userId, purpose])
+  @@map("otp_challenges")
+}
+
+model PasswordResetToken {
+  id            String              @id @default(uuid())
+  userId        String              @map("user_id")
+  channel       NotificationChannel
+  tokenHash     String              @unique @map("token_hash")
+  usedAt        DateTime?           @map("used_at")
+  invalidatedAt DateTime?           @map("invalidated_at")
+  expiresAt     DateTime            @map("expires_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_tokens")
+}
+
+model InAppNotification {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  orderRef  String?  @map("order_ref")
+  eventType String   @map("event_type")
+  title     String
+  body      String
+  isRead    Boolean  @default(false) @map("is_read")
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("in_app_notifications")
+}
+
+model NotificationPreference {
+  id                  String   @id @default(uuid())
+  userId              String   @unique @map("user_id")
+  emailOrders         Boolean  @default(true) @map("email_orders")
+  emailReminders      Boolean  @default(true) @map("email_reminders")
+  emailAnnouncements  Boolean  @default(false) @map("email_announcements")
+  smsOrders           Boolean  @default(true) @map("sms_orders")
+  pushOrders          Boolean  @default(true) @map("push_orders")
+  pushReminders       Boolean  @default(true) @map("push_reminders")
+  inAppAll            Boolean  @default(true) @map("in_app_all")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model NotificationLog {
+  id                String              @id @default(uuid())
+  userId            String?             @map("user_id")
+  orderRef          String?             @map("order_ref")
+  channel           NotificationChannel
+  provider          String
+  eventType         String              @map("event_type")
+  recipientMasked   String              @map("recipient_masked")
+  subject           String?
+  status            DeliveryStatus      @default(QUEUED)
+  attempts          Int                 @default(1)
+  lastError         String?             @map("last_error")
+  providerMessageId String?             @map("provider_message_id")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  user              User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, channel])
+  @@map("notification_logs")
+}
+
+model ServiceRequirement {
+  id String @id @default(uuid())
+  customerId String @map("customer_id")
+  customerName String @map("customer_name")
+  serviceRequired String @map("service_required")
+  expectedBudget Float @map("expected_budget")
+  preferredDate String @map("preferred_date")
+  preferredTime String @map("preferred_time")
+  location String
+  additionalDetails String @default("") @map("additional_details")
+  status String @default("open")
+  createdAt DateTime @default(now()) @map("created_at")
+  customer User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  responses RequirementResponse[]
+  @@map("service_requirements")
+}
+model RequirementResponse {
+  id String @id @default(uuid())
+  requirementId String @map("requirement_id")
+  providerId String @map("provider_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  requirement ServiceRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  provider User @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  @@unique([requirementId, providerId])
+  @@map("requirement_responses")
 }

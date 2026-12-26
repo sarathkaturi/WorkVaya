@@ -149,31 +149,41 @@ fun BookingTimeline(status: BookingStatus, modifier: Modifier = Modifier) {
 
 @Composable
 fun ApplicationTimeline(stage: ApplicationStage, modifier: Modifier = Modifier) {
-  val stages = ApplicationStage.entries
-  val currentIdx = stages.indexOf(stage)
+  val customerStage = stage.toCustomerStage()
+  val steps = listOf(
+    com.example.data.model.SimplifiedApplicationStage.APPLIED,
+    com.example.data.model.SimplifiedApplicationStage.SHORTLISTED,
+    com.example.data.model.SimplifiedApplicationStage.INTERVIEW,
+    com.example.data.model.SimplifiedApplicationStage.SELECTED
+  )
+  val currentIdx = steps.indexOf(customerStage).coerceAtLeast(0)
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-      stages.forEachIndexed { idx, _ ->
-        Box(
-          modifier = Modifier
-            .weight(1f)
-            .height(6.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-              if (idx <= currentIdx) MaterialTheme.colorScheme.primary
-              else MaterialTheme.colorScheme.surfaceVariant
-            )
-        )
+      steps.forEachIndexed { idx, step ->
+        Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(6.dp)
+              .clip(RoundedCornerShape(999.dp))
+              .background(
+                if (idx <= currentIdx) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant
+              )
+          )
+          Text(
+            text = step.label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (idx == currentIdx) FontWeight.Bold else FontWeight.Normal,
+            color = if (idx <= currentIdx) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+          )
+        }
       }
     }
-    Text(
-      text = "Stage ${currentIdx + 1} of ${stages.size}: ${stage.label}",
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
   }
 }
 

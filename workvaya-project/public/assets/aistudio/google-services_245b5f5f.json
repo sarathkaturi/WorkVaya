@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "256752259402",
+    "project_id": "workvaya2028",
+    "storage_bucket": "workvaya2028.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:256752259402:android:3fed77f16c4a5dab71f1b3",
+        "android_client_info": {
+          "package_name": "com.aistudio.workvaya.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "256752259402-c58o5jvvdo61l590caiqlq3gpn47cjao.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjDNazif2n9sTyX4wYR7Fvz1x0bPxzcFE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "256752259402-c58o5jvvdo61l590caiqlq3gpn47cjao.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

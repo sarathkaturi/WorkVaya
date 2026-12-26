@@ -46,7 +46,7 @@ object WorkvayaApiClient {
     sessionBearerToken = null
   }
 
-  fun buildService(baseUrl: String, enableBodyLogs: Boolean = false): WorkvayaApiService {
+  fun buildService(baseUrl: String, enableBodyLogs: Boolean = false, firebaseBearer: String? = null): WorkvayaApiService {
     val normalized = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
     val logging = HttpLoggingInterceptor().apply {
       level = if (enableBodyLogs) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
@@ -59,7 +59,7 @@ object WorkvayaApiClient {
       .addInterceptor { chain ->
         val reqBuilder = chain.request().newBuilder()
           .header("Accept", "application/json")
-        sessionBearerToken?.let { token ->
+        (firebaseBearer ?: sessionBearerToken)?.let { token ->
           reqBuilder.header("Authorization", "Bearer $token")
         }
         chain.proceed(reqBuilder.build())

@@ -17,11 +17,16 @@ local.properties
 .env
 debug.keystore
 .android-preview/
+*-debug.log
+.aistudio/
+.env
 .env.*
 !.env.example
-.aistudio/
 node_modules/
 build/
 dist/
 *.jks
 *.keystore
+*.pem
+*.p12
+.private-media/

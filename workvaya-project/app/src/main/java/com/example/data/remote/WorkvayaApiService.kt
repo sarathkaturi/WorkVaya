@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.model.*
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.Response
@@ -28,6 +29,9 @@ interface WorkvayaApiService {
 
   @POST("auth/login")
   suspend fun login(@Body request: LoginRequestDto): Response<AuthSessionResponseDto>
+
+  @POST("auth/google")
+  suspend fun authenticateWithGoogle(@Body request: GoogleAuthRequestDto): Response<AuthSessionResponseDto>
 
   @POST("auth/logout")
   suspend fun logout(): Response<Map<String, Boolean>>
@@ -100,5 +104,78 @@ interface WorkvayaApiService {
   suspend fun updateProfilePhoto(
     @Body request: UpdateProfilePhotoRequestDto
   ): Response<Map<String, String>>
+
+  // ---------------- Account Recovery, OTP & Notifications ----------------
+
+  @POST("auth/otp/send")
+  suspend fun sendOtp(@Body request: SendOtpRequestDto): Response<SendOtpResponseDto>
+
+  @POST("auth/otp/verify")
+  suspend fun verifyOtp(@Body request: VerifyOtpRequestDto): Response<VerifyOtpResponseDto>
+
+  @POST("auth/password/forgot")
+  suspend fun forgotPassword(@Body request: ForgotPasswordRequestDto): Response<ForgotPasswordResponseDto>
+
+  @POST("auth/password/verify-otp")
+  suspend fun verifyRecoveryOtp(@Body request: VerifyRecoveryOtpRequestDto): Response<VerifyRecoveryOtpResponseDto>
+
+  @POST("auth/password/reset")
+  suspend fun resetPassword(@Body request: ResetPasswordRequestDto): Response<ResetPasswordResponseDto>
+
+  @POST("auth/password/change")
+  suspend fun changePassword(@Body request: ChangePasswordRequestDto): Response<Map<String, Any>>
+
+  @GET("notifications")
+  suspend fun getNotifications(@Query("limit") limit: Int = 50): Response<NotificationListResponseDto>
+
+  @PATCH("notifications/{id}/read")
+  suspend fun markNotificationRead(@Path("id") id: String): Response<InAppNotificationDto>
+
+  @POST("notifications/read-all")
+  suspend fun markAllNotificationsRead(): Response<Map<String, Int>>
+
+  @GET("notification-preferences")
+  suspend fun getNotificationPreferences(): Response<NotificationPreferencesDto>
+
+  @PATCH("notification-preferences")
+  suspend fun updateNotificationPreferences(
+    @Body request: NotificationPreferencesDto
+  ): Response<NotificationPreferencesDto>
+
+  @GET("notification-logs/me")
+  suspend fun getMyNotificationLogs(@Query("limit") limit: Int = 50): Response<NotificationLogsResponseDto>
+
+  @GET("services")
+  suspend fun getServices(): Response<List<ServiceListing>>
+
+  @POST("services")
+  suspend fun createService(@Body request: Map<String, Any>): Response<ServiceListing>
+
+  @GET("services/requirements")
+  suspend fun getServiceRequirements(): Response<List<ServiceRequirement>>
+
+  @POST("services/requirements")
+  suspend fun postServiceRequirement(@Body request: Map<String, Any>): Response<ServiceRequirement>
+
+  @GET("bookings")
+  suspend fun getBookings(): Response<List<Booking>>
+
+  @PATCH("bookings/{id}/status")
+  suspend fun updateBookingStatus(@Path("id") id: String, @Body request: Map<String, String>): Response<Booking>
+
+  @POST("payments/order")
+  suspend fun createPaymentOrder(@Body request: Map<String, Any>): Response<PaymentOrderResponseDto>
+
+  @POST("services/profile")
+  suspend fun syncMarketplaceProfile(@Body request: Map<String, Any>): Response<MarketplaceIdentityDto>
+  @POST("bookings")
+  suspend fun requestMarketplaceBooking(@Body request: Map<String, Any>): Response<Booking>
+  @POST("services/requirements/{id}/respond")
+  suspend fun respondMarketplaceRequirement(@Path("id") id: String): Response<Map<String, Boolean>>
+  @GET("services/public-profile/{id}")
+  suspend fun marketplacePublicProfile(@Path("id") id: String): Response<MarketplacePublicProfileDto>
+  @GET("marketplace/notifications")
+  suspend fun marketplaceNotifications(): Response<List<MarketplaceNotificationDto>>
 }
+
 

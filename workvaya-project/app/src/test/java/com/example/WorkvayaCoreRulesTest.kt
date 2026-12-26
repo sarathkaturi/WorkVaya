@@ -15,9 +15,11 @@ class WorkvayaCoreRulesTest {
 
   @Test
   fun duplicateEmailRegistration_isRejected() {
+    WorkvayaRepository.logout()
+    WorkvayaRepository.registerAccount("Test User 1", "duplicate.test@workvaya.in", "9999911111")
     val result = WorkvayaRepository.registerAccount(
       name = "Duplicate Tester",
-      email = "rahul.sharma@workvaya.in",
+      email = "duplicate.test@workvaya.in",
       phone = "9999988888"
     )
     assertTrue("Expected duplicate email registration to fail", result.isFailure)
@@ -31,9 +33,10 @@ class WorkvayaCoreRulesTest {
       UserRole.entries.toSet()
     )
 
-    val loginRes = WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
-    assertTrue(loginRes.isSuccess)
-    val initialId = WorkvayaRepository.currentUser.value?.id
+    WorkvayaRepository.logout()
+    val reg = WorkvayaRepository.registerAccount("Rahul Sharma", "rahul.test@workvaya.in", "9999922222")
+    assertTrue(reg.isSuccess)
+    val initialId = reg.getOrThrow().id
     assertNotNull(initialId)
 
     WorkvayaRepository.switchRole(UserRole.PARTNER)
@@ -41,7 +44,8 @@ class WorkvayaCoreRulesTest {
     assertEquals(initialId, WorkvayaRepository.currentUser.value?.id)
 
     // Non-staff user must NOT be able to self-attach PLATFORM_STAFF
-    WorkvayaRepository.loginWithEmail("priya.verma@workvaya.in")
+    WorkvayaRepository.logout()
+    WorkvayaRepository.registerAccount("Priya Verma", "priya.test@workvaya.in", "9999933333")
     WorkvayaRepository.addRoleToCurrentUser(UserRole.PLATFORM_STAFF)
     assertFalse(
       "Public self-attachment of PLATFORM_STAFF must be blocked",
@@ -50,45 +54,42 @@ class WorkvayaCoreRulesTest {
   }
 
   @Test
-  fun bookingLifecycle_andOneTapRebook_workCleanly() {
-    WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
-    val service = WorkvayaRepository.listings.value.first()
-    val created = WorkvayaRepository.createBooking(
-      service = service,
-      date = "2026-12-28",
-      time = "11:00 AM",
-      address = "Hyderabad, Telangana",
-      notes = "Unit test booking",
-      paymentMethod = "UPI",
-      isQuotation = false
+  fun unauthenticatedLocalBooking_neverFabricatesPaymentOrEarnings() {
+    WorkvayaRepository.logout()
+    val service = com.example.data.model.ServiceListing(
+      id="unpublished",title="Test AC",category=com.example.data.model.ServiceCategory.HOME_SERVICES,
+      description="",price=450.0,rating=0.0,reviewCount=0,providerId="not-real",
+      providerName="Test provider",providerVerified=false,location="Test area"
     )
-    WorkvayaRepository.updateBookingStatus(created.id, BookingStatus.PROVIDER_ARRIVING)
-    assertEquals(
-      BookingStatus.PROVIDER_ARRIVING,
-      WorkvayaRepository.bookings.value.first { it.id == created.id }.status
-    )
-
-    WorkvayaRepository.updateBookingStatus(created.id, BookingStatus.IN_PROGRESS)
-    WorkvayaRepository.updateBookingStatus(created.id, BookingStatus.COMPLETED)
-    val rebooked = WorkvayaRepository.rebookService(
-      WorkvayaRepository.bookings.value.first { it.id == created.id }
-    )
-    assertNotNull(rebooked)
-    assertNotEquals(created.id, rebooked!!.id)
-    assertEquals(service.id, rebooked.serviceId)
+    assertNull(WorkvayaRepository.createBooking(service,"2027-01-01","10:00","Test address","", "UPI"))
+    assertTrue(WorkvayaRepository.bookings.value.isEmpty())
+    assertTrue(WorkvayaRepository.earnings.value.isEmpty())
   }
 
   @Test
   fun duplicateJobApplication_andProposal_arePrevented() {
-    WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
-    val job = WorkvayaRepository.jobs.value.first()
+    WorkvayaRepository.logout()
+    WorkvayaRepository.registerAccount("Job Tester", "job.test@workvaya.in", "9999966666")
+    val job = WorkvayaRepository.postJob(
+      title = "Test Job",
+      category = com.example.data.model.JobCategory.TECHNOLOGY,
+      description = "Test description",
+      skills = listOf("Java"),
+      salaryText = "₹25,000/mo",
+      paymentType = "Monthly",
+      workMode = com.example.data.model.WorkMode.ONSITE,
+      workType = com.example.data.model.WorkType.FULL_TIME,
+      vacancies = 1,
+      isUrgent = false
+    )!!
+
     val firstApply = WorkvayaRepository.applyForJob(job, "First application")
     val secondApply = WorkvayaRepository.applyForJob(job, "Duplicate attempt")
     assertFalse("Second identical application must be rejected", secondApply)
-    // First may be true or false if seed already applied for this user; either way duplicate is false.
     assertNotNull(firstApply)
 
     val project = WorkvayaRepository.projects.value.first()
+
     val firstProposal = WorkvayaRepository.submitProposal(project, "₹15,000", "First proposal")
     val secondProposal = WorkvayaRepository.submitProposal(project, "₹14,000", "Duplicate proposal")
     assertTrue(firstProposal)
@@ -97,7 +98,8 @@ class WorkvayaCoreRulesTest {
 
   @Test
   fun availability_ruralMode_andRadarFrequency_updateState() {
-    WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
+    WorkvayaRepository.logout()
+    WorkvayaRepository.registerAccount("State Tester", "state.test@workvaya.in", "9999977777")
     WorkvayaRepository.updateAvailabilityStatus(AvailabilityStatus.BUSY)
     assertEquals(AvailabilityStatus.BUSY, WorkvayaRepository.currentUser.value?.availabilityStatus)
 

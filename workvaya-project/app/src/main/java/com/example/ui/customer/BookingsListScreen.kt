@@ -36,7 +36,7 @@ fun BookingsListScreen(viewModel: AuthViewModel) {
 
     if (bookings.isEmpty()) {
       Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("No active bookings found.", color = MaterialTheme.colorScheme.outline)
+        Text("No active bookings.", color = MaterialTheme.colorScheme.outline)
       }
     } else {
       LazyColumn(

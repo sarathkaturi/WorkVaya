@@ -10,6 +10,41 @@ enum class UserRole(val displayName: String, val shortLabel: String, val descrip
   PLATFORM_STAFF("Platform Staff", "Staff", "Restricted personnel managing ops, support, finance, moderation, and security.")
 }
 
+/**
+ * Switchable workspace modes shown in the compact top-right role selector.
+ * Maps securely onto underlying RBAC roles without granting unauthorized privileges.
+ */
+enum class WorkspaceMode(
+  val key: String,
+  val displayName: String,
+  val shortLabel: String,
+  val description: String
+) {
+  CUSTOMER(
+    "CUSTOMER",
+    "Customer",
+    "Customer",
+    "Discover local services, book appointments, and manage orders."
+  ),
+  WORKER_PROVIDER(
+    "WORKER_PROVIDER",
+    "Worker / Service Provider",
+    "Worker / Provider",
+    "Offer services, receive booking requests, find work, and manage earnings."
+  ),
+  BOTH(
+    "BOTH",
+    "Both",
+    "Both",
+    "Access customer and service provider functionality through one account."
+  );
+
+  companion object {
+    fun fromKey(raw: String?): WorkspaceMode =
+      entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: CUSTOMER
+  }
+}
+
 enum class VerificationStatus(val label: String) {
   NOT_STARTED("Not Started"),
   PENDING("Pending Review"),
@@ -18,11 +53,15 @@ enum class VerificationStatus(val label: String) {
 }
 
 enum class AvailabilityStatus(val label: String) {
-  AVAILABLE_NOW("Available Now"),
+  AVAILABLE_NOW("Available"),
   BUSY("Busy"),
   AVAILABLE_LATER("Available Later"),
   OFFLINE("Offline"),
-  NOT_ACCEPTING("Not Accepting")
+  NOT_ACCEPTING("Not Accepting");
+
+  companion object {
+    val providerOptions: List<AvailabilityStatus> = listOf(AVAILABLE_NOW, BUSY, OFFLINE)
+  }
 }
 
 enum class RadarFrequency(val label: String) {
@@ -50,17 +89,48 @@ enum class AppLanguage(val code: String, val displayName: String, val nativeName
 
 data class UserLocation(
   val country: String = "India",
-  val state: String = "Maharashtra",
-  val district: String = "Mumbai Suburban",
-  val cityOrVillage: String = "Mumbai",
-  val mandalOrTaluk: String = "Andheri",
-  val pinCode: String = "400053"
+  val state: String = "",
+  val district: String = "",
+  val cityOrVillage: String = "",
+  val mandalOrTaluk: String = "",
+  val pinCode: String = "",
+  val stateCode: String = "",
+  val districtCode: String = "",
+  val subDistrictCode: String = "",
+  val postOffice: String = "",
+  val landmark: String = "",
+  val detailedAddress: String = "",
+  val latitude: Double? = null,
+  val longitude: Double? = null,
+  val isConfirmed: Boolean = false
 ) {
-  fun shortLabel(): String = "$cityOrVillage, $state"
-  fun fullLabel(): String = listOf(cityOrVillage, mandalOrTaluk, district, state, pinCode, country)
+  val isSet: Boolean get() = cityOrVillage.isNotBlank() || state.isNotBlank()
+  fun shortLabel(): String = when {
+    cityOrVillage.isNotBlank() && district.isNotBlank() -> "$cityOrVillage, $district"
+    cityOrVillage.isNotBlank() && state.isNotBlank() -> "$cityOrVillage, $state"
+    cityOrVillage.isNotBlank() -> cityOrVillage
+    district.isNotBlank() && state.isNotBlank() -> "$district, $state"
+    state.isNotBlank() -> state
+    else -> "Select location"
+  }
+  fun publicAreaLabel(): String = listOf(cityOrVillage, mandalOrTaluk, district, state, pinCode)
     .filter { it.isNotBlank() }
+    .distinct()
+    .joinToString(", ")
+  fun fullLabel(): String = listOf(detailedAddress, landmark, cityOrVillage, postOffice, mandalOrTaluk, district, state, pinCode, country)
+    .filter { it.isNotBlank() }
+    .distinct()
     .joinToString(", ")
 }
+
+data class ServiceArea(
+  val id: String,
+  val label: String,
+  val latitude: Double,
+  val longitude: Double,
+  val radiusKm: Int = 10,
+  val isPrimary: Boolean = false
+)
 
 data class UserSkill(
   val id: String,
@@ -119,7 +189,7 @@ data class User(
   val skills: List<UserSkill> = emptyList(),
   val certificates: List<CertificateItem> = emptyList(),
   val portfolio: List<PortfolioItem> = emptyList(),
-  val rating: Double = 4.8,
+  val rating: Double = 0.0,
   val completedJobsCount: Int = 0,
   val referralCode: String = "WVY2026",
   val referralCount: Int = 0,
@@ -127,10 +197,15 @@ data class User(
   val availabilityStatus: AvailabilityStatus = AvailabilityStatus.AVAILABLE_NOW,
   val ruralModeEnabled: Boolean = false,
   val radarFrequency: RadarFrequency = RadarFrequency.INSTANT,
-  val approvedServiceCategories: List<ServiceCategory> = listOf(ServiceCategory.ELECTRICAL_REPAIR, ServiceCategory.HOME_SERVICES),
+  val approvedServiceCategories: List<ServiceCategory> = emptyList(),
   val partnerCapabilities: List<String> = emptyList(), // e.g., Service Provider, Employer, Freelancer, Driver, Store
+  val partnerApplicationStatus: VerificationStatus = VerificationStatus.NOT_STARTED,
+  val employerVerificationStatus: VerificationStatus = VerificationStatus.NOT_STARTED,
+  val authorizedWorkspaces: List<String> = listOf(WorkspaceMode.CUSTOMER.key),
+  val activeWorkspace: WorkspaceMode = WorkspaceMode.CUSTOMER,
   val staffProfile: String = "", // e.g., Super Admin, Operations, Finance, Support, Moderation
-  val profilePhotoUri: String? = null
+  val profilePhotoUri: String? = null,
+  val serviceAreas: List<ServiceArea> = emptyList()
 ) {
   val isVerified: Boolean
     get() = phoneVerified && (idVerificationStatus == VerificationStatus.VERIFIED || emailVerified)
@@ -214,7 +289,22 @@ enum class ApplicationStage(val label: String) {
   INTERVIEW_SCHEDULED("Interview Scheduled"),
   OFFER_SENT("Offer Sent"),
   HIRED("Hired"),
-  COMPLETED("Completed / Closed")
+  COMPLETED("Completed / Closed");
+
+  fun toCustomerStage(): SimplifiedApplicationStage = when (this) {
+    APPLIED, UNDER_REVIEW -> SimplifiedApplicationStage.APPLIED
+    SHORTLISTED -> SimplifiedApplicationStage.SHORTLISTED
+    INTERVIEW_SCHEDULED -> SimplifiedApplicationStage.INTERVIEW
+    OFFER_SENT, HIRED, COMPLETED -> SimplifiedApplicationStage.SELECTED
+  }
+}
+
+enum class SimplifiedApplicationStage(val label: String) {
+  APPLIED("Applied"),
+  SHORTLISTED("Shortlisted"),
+  INTERVIEW("Interview"),
+  SELECTED("Selected"),
+  REJECTED("Rejected")
 }
 
 data class JobApplication(
@@ -358,9 +448,14 @@ data class AppNotification(
   val id: String,
   val title: String,
   val body: String,
-  val type: String, // JOB, BOOKING, PAYMENT, VERIFICATION, CHAT, SECURITY
+  val type: String, // ORDER, BOOKING, SERVICE, PAYMENT, JOB, VERIFICATION, CHAT, SECURITY
   val timestamp: String,
-  val isRead: Boolean = false
+  val isRead: Boolean = false,
+  val referenceId: String? = null,
+  val amountLabel: String? = null,
+  val channelLabel: String = "In-app",
+  val statusLabel: String? = null,
+  val groupLabel: String = "Today"
 )
 
 data class EmailLog(
@@ -448,3 +543,21 @@ data class ProjectProposal(
   val status: String = "SUBMITTED",
   val submittedAt: String
 )
+
+data class ServiceRequirement(
+  val id: String,
+  val customerId: String,
+  val customerName: String,
+  val serviceRequired: String,
+  val expectedBudget: Double,
+  val preferredDate: String,
+  val preferredTime: String,
+  val location: String,
+  val additionalDetails: String,
+  val status: String = "open",
+  val createdAt: String,
+  val responses: List<RequirementResponder> = emptyList()
+)
+
+data class RequirementResponder(val providerId: String, val providerName: String)
+

@@ -1,0 +1,187 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidWorkspaceList(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 3 &&
+             list.hasOnly(['CUSTOMER', 'WORKER_PROVIDER', 'BOTH']);
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 160)) &&
+             data.languageCode is string && data.languageCode.size() >= 2 && data.languageCode.size() <= 10 &&
+             data.city is string && data.city.size() <= 80 &&
+             data.activeRole in ['CUSTOMER', 'PARTNER'] &&
+             (!('activeWorkspace' in data) || data.activeWorkspace in ['CUSTOMER', 'WORKER_PROVIDER', 'BOTH']) &&
+             (!('authorizedWorkspaces' in data) || isValidWorkspaceList(data.authorizedWorkspaces)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAddress(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.stateCode is string && data.stateCode.size() <= 16 &&
+             data.stateName is string && data.stateName.size() <= 80 &&
+             data.districtCode is string && data.districtCode.size() <= 16 &&
+             data.districtName is string && data.districtName.size() <= 80 &&
+             data.subDistrictCode is string && data.subDistrictCode.size() <= 16 &&
+             data.subDistrictName is string && data.subDistrictName.size() <= 80 &&
+             data.villageOrLocality is string && data.villageOrLocality.size() <= 120 &&
+             data.postOffice is string && data.postOffice.size() <= 120 &&
+             data.pinCode is string && data.pinCode.size() <= 6 &&
+             data.landmark is string && data.landmark.size() <= 160 &&
+             data.detailedAddress is string && data.detailedAddress.size() <= 240 &&
+             (!('latitude' in data) || data.latitude == null || ((data.latitude is int || data.latitude is float) && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || data.longitude == null || ((data.longitude is int || data.longitude is float) && data.longitude >= -180 && data.longitude <= 180)) &&
+             data.radiusKm is int && data.radiusKm >= 1 && data.radiusKm <= 100 &&
+             data.isConfirmed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidServiceArea(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+             data.stateCode is string && data.stateCode.size() <= 16 &&
+             data.districtCode is string && data.districtCode.size() <= 16 &&
+             data.subDistrictCode is string && data.subDistrictCode.size() <= 16 &&
+             data.pinCode is string && data.pinCode.size() <= 6 &&
+             (data.latitude is int || data.latitude is float) && data.latitude >= -90 && data.latitude <= 90 &&
+             (data.longitude is int || data.longitude is float) && data.longitude >= -180 && data.longitude <= 180 &&
+             data.radiusKm is int && data.radiusKm >= 1 && data.radiusKm <= 100 &&
+             data.isPrimary is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBooking(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.status in ['pending', 'confirmed', 'in_progress', 'completed', 'cancelled'] &&
+             (data.amountInr is int || data.amountInr is float) && data.amountInr >= 0 && data.amountInr <= 10000000 &&
+             (!('addressLabel' in data) || data.addressLabel == null || (data.addressLabel is string && data.addressLabel.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Per-user profile (PII strictly isolated to owner; PLATFORM_STAFF self-assignment forbidden)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'languageCode', 'city', 'activeRole', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'languageCode', 'city', 'activeRole', 'activeWorkspace', 'authorizedWorkspaces', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'languageCode', 'city', 'activeRole', 'activeWorkspace', 'authorizedWorkspaces', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Private confirmed addresses (exact street address & coordinates never public)
+      match /addresses/{addressId} {
+        allow get: if isOwner(userId) && isValidId(addressId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(addressId) &&
+                         incoming().keys().hasAll(['userId', 'stateCode', 'stateName', 'districtCode', 'districtName', 'subDistrictCode', 'subDistrictName', 'villageOrLocality', 'postOffice', 'pinCode', 'landmark', 'detailedAddress', 'radiusKm', 'isConfirmed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'stateCode', 'stateName', 'districtCode', 'districtName', 'subDistrictCode', 'subDistrictName', 'villageOrLocality', 'postOffice', 'pinCode', 'landmark', 'detailedAddress', 'latitude', 'longitude', 'radiusKm', 'isConfirmed', 'createdAt', 'updatedAt']) &&
+                         isValidAddress(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(addressId) &&
+                         isValidAddress(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stateCode', 'stateName', 'districtCode', 'districtName', 'subDistrictCode', 'subDistrictName', 'villageOrLocality', 'postOffice', 'pinCode', 'landmark', 'detailedAddress', 'latitude', 'longitude', 'radiusKm', 'isConfirmed', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(addressId);
+      }
+
+      // Private service coverage areas (exact coordinates never public)
+      match /serviceAreas/{areaId} {
+        allow get: if isOwner(userId) && isValidId(areaId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(areaId) &&
+                         incoming().keys().hasAll(['userId', 'label', 'stateCode', 'districtCode', 'subDistrictCode', 'pinCode', 'latitude', 'longitude', 'radiusKm', 'isPrimary', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'label', 'stateCode', 'districtCode', 'subDistrictCode', 'pinCode', 'latitude', 'longitude', 'radiusKm', 'isPrimary', 'createdAt', 'updatedAt']) &&
+                         isValidServiceArea(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(areaId) &&
+                         isValidServiceArea(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'stateCode', 'districtCode', 'subDistrictCode', 'pinCode', 'latitude', 'longitude', 'radiusKm', 'isPrimary', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(areaId);
+      }
+
+      // User-scoped bookings subcollection
+      match /bookings/{bookingId} {
+        allow get: if isOwner(userId) && isValidId(bookingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         incoming().keys().hasAll(['userId', 'categoryId', 'title', 'status', 'amountInr', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'categoryId', 'title', 'status', 'amountInr', 'addressLabel', 'createdAt', 'updatedAt']) &&
+                         incoming().status == 'pending' &&
+                         isValidBooking(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bookingId) &&
+                         isValidBooking(incoming()) &&
+                         !(existing().status in ['completed', 'cancelled']) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookingId);
+      }
+    }
+  }
+}

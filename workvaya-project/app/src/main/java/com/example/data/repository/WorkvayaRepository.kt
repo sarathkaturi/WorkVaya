@@ -1,6 +1,11 @@
 package com.example.data.repository
 
 import com.example.data.model.*
+import com.example.data.remote.MarketplaceRemote
+import com.example.data.remote.MarketplacePublicProfileDto
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,451 +23,160 @@ object WorkvayaRepository {
   private fun todayDate(): String =
     SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
 
-  private val defaultUsers = listOf(
-    User(
-      id = "u_1",
-      workVayaId = "WVY-IN-2026-0001",
-      name = "Rahul Sharma",
-      headline = "Skilled Electrician & Home Tech Specialist",
-      email = "rahul.sharma@workvaya.in",
-      phone = "+919876543210",
-      roles = listOf(
-        UserRole.CUSTOMER,
-        UserRole.PARTNER,
-        UserRole.PLATFORM_STAFF
-      ),
-      activeRole = UserRole.CUSTOMER,
-      partnerCapabilities = listOf("Service Provider", "Employer", "Freelancer"),
-      staffProfile = "Super Admin",
-      language = AppLanguage.EN,
-      location = UserLocation("India", "Telangana", "Hyderabad", "Hyderabad", "Secunderabad", "500003"),
-      education = "ITI Electrical & Diploma",
-      experienceSummary = "5+ years residential wiring, solar inverter & AC setup.",
-      expectedSalary = "₹28,000 / month",
-      availability = "Immediate",
-      companyName = "Sharma Tech Works",
-      businessCategory = "Electrical & Maintenance",
-      phoneVerified = true,
-      emailVerified = true,
-      idVerificationStatus = VerificationStatus.VERIFIED,
-      businessVerificationStatus = VerificationStatus.VERIFIED,
-      maskedIdRef = "ID-VERIFIED-••••4821",
-      googleLinked = true,
-      onboardingCompleted = true,
-      skills = listOf(
-        UserSkill("sk_1", "Residential Wiring", "Electrical", "Expert", 5, true, 14),
-        UserSkill("sk_2", "Solar Inverter Setup", "Electrical", "Intermediate", 3, true, 8),
-        UserSkill("sk_3", "AC Diagnostics", "Technical", "Intermediate", 2, false, 4)
-      ),
-      certificates = listOf(
-        CertificateItem("cert_1", "ITI Electrician Trade Certificate", "NCVT India", "2020", true),
-        CertificateItem("cert_2", "Safety & High-Voltage Compliance", "Skill India", "2023", true)
-      ),
-      portfolio = listOf(
-        PortfolioItem("pf_1", "3BHK Smart Switchboard Upgrade", "Electrical", "Installed modular surge-protected panels with zero downtime.", "Nov 2026"),
-        PortfolioItem("pf_2", "Office 5kW Solar Backup", "Electrical", "End-to-end rooftop inverter wiring and load balancing.", "Sep 2026")
-      ),
-      rating = 4.9,
-      completedJobsCount = 47,
-      referralCode = "RAHUL2026",
-      referralCount = 6,
-      bio = "Dedicated certified technician focused on safe, punctual, and transparent workmanship."
-    ),
-    User(
-      id = "u_2",
-      workVayaId = "WVY-IN-2026-0002",
-      name = "Priya Verma",
-      headline = "Verified Home Services & Plumbing Pro",
-      email = "priya.verma@workvaya.in",
-      phone = "+919123456789",
-      roles = listOf(UserRole.PARTNER, UserRole.CUSTOMER),
-      activeRole = UserRole.PARTNER,
-      partnerCapabilities = listOf("Service Provider", "Home Care"),
-      location = UserLocation("India", "Maharashtra", "Mumbai Suburban", "Mumbai", "Andheri", "400053"),
-      companyName = "Verma Rapid Home Care",
-      phoneVerified = true,
-      emailVerified = true,
-      idVerificationStatus = VerificationStatus.VERIFIED,
-      maskedIdRef = "ID-VERIFIED-••••9104",
-      onboardingCompleted = true,
-      skills = listOf(
-        UserSkill("sk_4", "Plumbing & Pipe Fitting", "Plumbing", "Expert", 6, true, 22),
-        UserSkill("sk_5", "AC Servicing", "Technical", "Expert", 4, true, 16)
-      ),
-      rating = 4.8,
-      completedJobsCount = 128
-    ),
-    User(
-      id = "u_3",
-      workVayaId = "WVY-IN-2026-0003",
-      name = "Arjun Reddy",
-      headline = "Site Operations Manager • BuildRight Infra",
-      email = "arjun.hiring@buildright.in",
-      phone = "+919900112233",
-      roles = listOf(UserRole.PARTNER, UserRole.CUSTOMER),
-      activeRole = UserRole.PARTNER,
-      partnerCapabilities = listOf("Employer", "Business"),
-      location = UserLocation("India", "Telangana", "Hyderabad", "Hyderabad", "Gachibowli", "500032"),
-      companyName = "BuildRight Infra Pvt Ltd",
-      businessCategory = "Construction & Engineering",
-      phoneVerified = true,
-      emailVerified = true,
-      idVerificationStatus = VerificationStatus.VERIFIED,
-      businessVerificationStatus = VerificationStatus.PENDING,
-      onboardingCompleted = true,
-      rating = 4.7,
-      completedJobsCount = 34
-    ),
-    User(
-      id = "u_4",
-      workVayaId = "WVY-IN-2026-0004",
-      name = "Ananya Nair",
-      headline = "Senior UI/UX & Flutter Freelancer",
-      email = "ananya.design@workvaya.in",
-      phone = "+919845098450",
-      roles = listOf(UserRole.PARTNER, UserRole.CUSTOMER),
-      activeRole = UserRole.PARTNER,
-      partnerCapabilities = listOf("Freelancer", "Creative"),
-      location = UserLocation("India", "Kerala", "Kochi", "Ernakulam", "Kanayannur", "682011"),
-      phoneVerified = true,
-      emailVerified = true,
-      idVerificationStatus = VerificationStatus.PENDING,
-      onboardingCompleted = true,
-      skills = listOf(
-        UserSkill("sk_6", "UI/UX Design", "Creative", "Expert", 5, true, 19),
-        UserSkill("sk_7", "Flutter Mobile Dev", "Technology", "Expert", 4, true, 11)
-      ),
-      rating = 5.0,
-      completedJobsCount = 29
-    )
-  )
-
-  private val _currentUser = MutableStateFlow<User?>(defaultUsers.first())
+  private val _currentUser = MutableStateFlow<User?>(null)
   val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
-  private val _users = MutableStateFlow(defaultUsers)
+  private val _isDemoMode = MutableStateFlow(false)
+  val isDemoMode: StateFlow<Boolean> = _isDemoMode.asStateFlow()
+
+  private val _users = MutableStateFlow<List<User>>(emptyList())
   val users: StateFlow<List<User>> = _users.asStateFlow()
 
-  private val _jobs = MutableStateFlow(
-    listOf(
-      JobListing(
-        id = "j_1",
-        title = "Senior Electrician - Commercial Tower",
-        employerId = "u_3",
-        employerName = "BuildRight Infra Pvt Ltd",
-        employerVerified = true,
-        category = JobCategory.ELECTRICAL,
-        description = "Maintain LT/HT panels, distribution boards, and backup generators across a 12-floor tech park.",
-        requiredSkills = listOf("Residential Wiring", "Solar Inverter Setup", "Safety Compliance"),
-        salaryText = "₹28,000 - ₹36,000 / mo",
-        salaryAmount = 32000.0,
-        paymentType = "Monthly",
-        location = "Gachibowli, Hyderabad",
-        distanceKm = 4.5,
-        workMode = WorkMode.ONSITE,
-        workType = WorkType.FULL_TIME,
-        vacancies = 3,
-        experienceRequired = "2-5 years",
-        isUrgent = true,
-        postedDate = "Today",
-        applicantCount = 12
-      ),
-      JobListing(
-        id = "j_2",
-        title = "Daily-Wage Mason & Painter Crew",
-        employerId = "u_3",
-        employerName = "BuildRight Infra Pvt Ltd",
-        employerVerified = true,
-        category = JobCategory.CONSTRUCTION,
-        description = "Interior plastering, putty finish, and exterior weather-coat painting. Same-day digital payout.",
-        requiredSkills = listOf("Painting", "Masonry", "Site Safety"),
-        salaryText = "₹950 / day",
-        salaryAmount = 950.0,
-        paymentType = "Daily",
-        location = "Secunderabad, Telangana",
-        distanceKm = 1.8,
-        workMode = WorkMode.ONSITE,
-        workType = WorkType.DAILY_WAGE,
-        vacancies = 6,
-        experienceRequired = "0-3 years",
-        isUrgent = true,
-        postedDate = "Today",
-        applicantCount = 8
-      ),
-      JobListing(
-        id = "j_3",
-        title = "Remote Android / Kotlin UI Developer",
-        employerId = "u_3",
-        employerName = "Kaveri Digital Labs",
-        employerVerified = true,
-        category = JobCategory.TECHNOLOGY,
-        description = "Build clean Jetpack Compose screens and integrate REST APIs for a pan-India commerce app.",
-        requiredSkills = listOf("Kotlin", "Jetpack Compose", "REST API"),
-        salaryText = "₹65,000 / project",
-        salaryAmount = 65000.0,
-        paymentType = "Project",
-        location = "Remote, India",
-        distanceKm = 0.0,
-        workMode = WorkMode.REMOTE,
-        workType = WorkType.FREELANCE,
-        vacancies = 1,
-        experienceRequired = "1-3 years",
-        isUrgent = false,
-        postedDate = "1 day ago",
-        applicantCount = 19
-      ),
-      JobListing(
-        id = "j_4",
-        title = "Two-Wheeler Delivery Partner",
-        employerId = "u_3",
-        employerName = "QuickKart Logistics",
-        employerVerified = true,
-        category = JobCategory.TRANSPORTATION,
-        description = "Flexible morning or evening shifts delivering daily essentials with weekly fuel allowance.",
-        requiredSkills = listOf("Driving", "Navigation", "Customer Service"),
-        salaryText = "₹22,000 / mo + incentives",
-        salaryAmount = 22000.0,
-        paymentType = "Monthly",
-        location = "Banjara Hills, Hyderabad",
-        distanceKm = 3.1,
-        workMode = WorkMode.ONSITE,
-        workType = WorkType.PART_TIME,
-        vacancies = 10,
-        experienceRequired = "Fresher welcome",
-        isUrgent = true,
-        postedDate = "Today",
-        applicantCount = 24
-      ),
-      JobListing(
-        id = "j_5",
-        title = "Telugu & Hindi Voice Translator",
-        employerId = "u_3",
-        employerName = "Bhasha AI Studio",
-        employerVerified = true,
-        category = JobCategory.FREELANCE,
-        description = "Translate short instructional audio scripts accurately for rural skill-training modules.",
-        requiredSkills = listOf("Telugu", "Hindi", "Translation"),
-        salaryText = "₹1,200 / hr",
-        salaryAmount = 1200.0,
-        paymentType = "Hourly",
-        location = "Remote, India",
-        distanceKm = 0.0,
-        workMode = WorkMode.REMOTE,
-        workType = WorkType.FREELANCE,
-        vacancies = 4,
-        experienceRequired = "1+ year",
-        isUrgent = false,
-        postedDate = "3 days ago",
-        applicantCount = 15
-      ),
-      JobListing(
-        id = "j_6",
-        title = "Solar Pump & Agri Machine Operator",
-        employerId = "u_3",
-        employerName = "GreenHarvest Co-op",
-        employerVerified = true,
-        category = JobCategory.AGRICULTURE,
-        description = "Install and service solar irrigation pumps across nearby mandals and villages.",
-        requiredSkills = listOf("Solar Inverter Setup", "Pump Repair"),
-        salaryText = "₹24,000 / mo",
-        salaryAmount = 24000.0,
-        paymentType = "Monthly",
-        location = "Warangal, Telangana",
-        distanceKm = 8.4,
-        workMode = WorkMode.HYBRID,
-        workType = WorkType.CONTRACT,
-        vacancies = 2,
-        experienceRequired = "1-2 years",
-        isUrgent = false,
-        postedDate = "4 days ago",
-        applicantCount = 6
-      )
-    )
-  )
+  private val _jobs = MutableStateFlow<List<JobListing>>(emptyList())
   val jobs: StateFlow<List<JobListing>> = _jobs.asStateFlow()
 
-  private val _applications = MutableStateFlow(
-    listOf(
-      JobApplication(
-        id = "app_1",
-        jobId = "j_1",
-        jobTitle = "Senior Electrician - Commercial Tower",
-        employerId = "u_3",
-        employerName = "BuildRight Infra Pvt Ltd",
-        applicantId = "u_1",
-        applicantName = "Rahul Sharma",
-        applicantWorkVayaId = "WVY-IN-2026-0001",
-        applicantSkills = listOf("Residential Wiring", "Solar Inverter Setup"),
-        coverMessage = "5+ years certified ITI electrician ready to join immediately.",
-        stage = ApplicationStage.INTERVIEW_SCHEDULED,
-        interviewDate = "24 Dec 2026, 11:00 AM",
-        appliedDate = "19 Dec 2026"
-      ),
-      JobApplication(
-        id = "app_2",
-        jobId = "j_6",
-        jobTitle = "Solar Pump & Agri Machine Operator",
-        employerId = "u_3",
-        employerName = "GreenHarvest Co-op",
-        applicantId = "u_1",
-        applicantName = "Rahul Sharma",
-        applicantWorkVayaId = "WVY-IN-2026-0001",
-        applicantSkills = listOf("Solar Inverter Setup"),
-        coverMessage = "Experienced in rooftop and farm solar inverter wiring.",
-        stage = ApplicationStage.SHORTLISTED,
-        appliedDate = "18 Dec 2026"
-      )
-    )
-  )
+  private val _applications = MutableStateFlow<List<JobApplication>>(emptyList())
   val applications: StateFlow<List<JobApplication>> = _applications.asStateFlow()
 
-  private val _savedJobIds = MutableStateFlow(setOf("j_3"))
+  private val _savedJobIds = MutableStateFlow<Set<String>>(emptySet())
   val savedJobIds: StateFlow<Set<String>> = _savedJobIds.asStateFlow()
 
-  private val _savedServiceIds = MutableStateFlow(setOf("s_1"))
+  private val _savedServiceIds = MutableStateFlow<Set<String>>(emptySet())
   val savedServiceIds: StateFlow<Set<String>> = _savedServiceIds.asStateFlow()
 
-  private val _listings = MutableStateFlow(
-    listOf(
-      ServiceListing("s_1", "Expert Switchboard & Wiring Repair", ServiceCategory.ELECTRICAL_REPAIR, "Certified fault detection, MCB replacement, and full safety earthing check.", 499.0, "Starting at", 4.9, 182, "u_1", "Rahul Sharma", true, "Secunderabad, Telangana", 1.2, "45-60 mins"),
-      ServiceListing("s_2", "Plumbing & Pipe Leak Fix", ServiceCategory.PLUMBING_REPAIR, "Concealed leak repair, tap replacement, and motor fitting with 6-month warranty.", 449.0, "Fixed", 4.8, 124, "u_2", "Priya Verma", true, "Mumbai, Maharashtra", 2.1, "60 mins"),
-      ServiceListing("s_3", "AC Deep Servicing & Gas Top-up", ServiceCategory.AC_APPLIANCE, "Foam-jet coil wash, pressure check, and cooling efficiency diagnostics.", 899.0, "Fixed", 4.9, 310, "u_2", "Priya Verma", true, "Hyderabad, Telangana", 2.9, "90 mins"),
-      ServiceListing("s_4", "Full Home Deep Cleaning", ServiceCategory.CLEANING, "Eco-friendly kitchen, bathroom, sofa, and balcony sanitization.", 1999.0, "Fixed", 4.7, 215, "u_2", "Priya Verma", true, "Hyderabad, Telangana", 3.4, "3-4 hrs"),
-      ServiceListing("s_5", "Carpentry & Door Lock Repair", ServiceCategory.CARPENTRY, "Modular hinge fixing, custom shelving, and smart lock fitting.", 599.0, "Hourly", 4.8, 94, "u_2", "Priya Verma", true, "Pune, Maharashtra", 4.0, "60-90 mins"),
-      ServiceListing("s_6", "Mobile & Laptop Repair at Doorstep", ServiceCategory.COMPUTER_REPAIR, "Screen, battery, SSD upgrade, and OS recovery by trained engineers.", 699.0, "Starting at", 4.9, 150, "u_4", "Ananya Nair", true, "Bengaluru, Karnataka", 2.7, "60 mins"),
-      ServiceListing("s_7", "Web, Logo & Digital Marketing Pack", ServiceCategory.PROFESSIONAL, "Complete business landing page, brand kit, and Google profile setup.", 4999.0, "Fixed", 5.0, 48, "u_4", "Ananya Nair", true, "Remote, India", 0.0, "3-5 days"),
-      ServiceListing("s_8", "Event & Product Photography", ServiceCategory.PHOTOGRAPHY, "High-res indoor/outdoor shoots with edited album delivery within 48 hrs.", 3499.0, "Fixed", 4.8, 76, "u_4", "Ananya Nair", true, "Chennai, Tamil Nadu", 5.2, "4 hrs")
-    )
-  )
+  private val _listings = MutableStateFlow<List<ServiceListing>>(emptyList())
   val listings: StateFlow<List<ServiceListing>> = _listings.asStateFlow()
 
-  private val _bookings = MutableStateFlow(
-    listOf(
-      Booking("b_101", "s_2", "Plumbing & Pipe Leak Fix", "u_1", "Rahul Sharma", "u_2", "Priya Verma", 449.0, BookingStatus.SCHEDULED, "2026-12-23", "10:30 AM", "Flat 402, Secunderabad, Hyderabad", "Kitchen sink valve dripping.", "pay_rzp_89234", "UPI", "INV-WVY-2026-101"),
-      Booking("b_102", "s_3", "AC Deep Servicing & Gas Top-up", "u_1", "Rahul Sharma", "u_2", "Priya Verma", 899.0, BookingStatus.COMPLETED, "2026-12-18", "02:00 PM", "Flat 402, Secunderabad, Hyderabad", "Split AC foam service done.", "pay_rzp_89235", "Card", "INV-WVY-2026-102", 5, "Quick arrival and spotless work!")
-    )
-  )
+  private val _serviceRequirements = MutableStateFlow<List<ServiceRequirement>>(emptyList())
+  val serviceRequirements: StateFlow<List<ServiceRequirement>> = _serviceRequirements.asStateFlow()
+
+  private val _bookings = MutableStateFlow<List<Booking>>(emptyList())
   val bookings: StateFlow<List<Booking>> = _bookings.asStateFlow()
 
-  private val _courses = MutableStateFlow(
-    listOf(
-      CourseItem("c_1", "Solar Panel Installation Basics", "Electrical", "Skill India Certified", "4 hrs", 12, 0.0, 4.9, 65, true, false),
-      CourseItem("c_2", "Spoken English for Workplace", "Communication", "Meera Krishnan", "6 hrs", 18, 0.0, 4.8, 100, true, true),
-      CourseItem("c_3", "Digital Accounting & GST Billing", "Business", "CA Vikram Joshi", "5 hrs", 15, 499.0, 4.7, 0, false, false),
-      CourseItem("c_4", "Smartphone Repair & Diagnostics", "Mechanical", "TechVaya Academy", "8 hrs", 22, 799.0, 4.9, 0, false, false)
-    )
-  )
+  private val _courses = MutableStateFlow<List<CourseItem>>(emptyList())
   val courses: StateFlow<List<CourseItem>> = _courses.asStateFlow()
 
-  private val _attendance = MutableStateFlow(
-    listOf(
-      AttendanceRecord("att_1", "u_1", "Commercial Tower Maintenance", "2026-12-20", "09:05 AM", "06:10 PM", 9.0, "APPROVED"),
-      AttendanceRecord("att_2", "u_1", "Commercial Tower Maintenance", "2026-12-19", "09:00 AM", "05:45 PM", 8.75, "APPROVED"),
-      AttendanceRecord("att_3", "u_1", "Smart Switchboard Upgrade", "2026-12-18", "10:00 AM", "04:30 PM", 6.5, "PENDING")
-    )
-  )
+  private val _attendance = MutableStateFlow<List<AttendanceRecord>>(emptyList())
   val attendance: StateFlow<List<AttendanceRecord>> = _attendance.asStateFlow()
 
-  private val _conversations = MutableStateFlow(
-    listOf(
-      Conversation(
-        id = "conv_1",
-        peerName = "BuildRight Infra HR",
-        peerRole = "Employer • Verified",
-        contextTitle = "Senior Electrician Interview",
-        lastMessage = "Your interview is confirmed for 24 Dec at 11:00 AM.",
-        lastTimestamp = "10:15 AM",
-        unreadCount = 1,
-        isOnline = true,
-        messages = listOf(
-          ChatMessage("m_1", "u_3", "BuildRight Infra HR", "Hello Rahul, we shortlisted your WorkVaya profile!", "Yesterday"),
-          ChatMessage("m_2", "u_1", "You", "Thank you! I am available for an interview anytime this week.", "Yesterday"),
-          ChatMessage("m_3", "u_3", "BuildRight Infra HR", "Your interview is confirmed for 24 Dec at 11:00 AM.", "10:15 AM", isRead = false)
-        )
-      ),
-      Conversation(
-        id = "conv_2",
-        peerName = "Priya Verma",
-        peerRole = "Service Provider • 4.8★",
-        contextTitle = "Plumbing & Pipe Leak Fix",
-        lastMessage = "I will reach by 10:30 AM with the replacement valve.",
-        lastTimestamp = "09:40 AM",
-        unreadCount = 0,
-        isOnline = true,
-        messages = listOf(
-          ChatMessage("m_4", "u_2", "Priya Verma", "I accepted your booking for 23 Dec.", "09:20 AM"),
-          ChatMessage("m_5", "u_1", "You", "Thanks! Please call when near the gate.", "09:32 AM"),
-          ChatMessage("m_6", "u_2", "Priya Verma", "I will reach by 10:30 AM with the replacement valve.", "09:40 AM")
-        )
-      )
-    )
-  )
+  private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
   val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
 
-  private val _notifications = MutableStateFlow(
-    listOf(
-      AppNotification("n_1", "Interview Scheduled", "BuildRight Infra invited you on 24 Dec, 11:00 AM.", "JOB", "10:15 AM", false),
-      AppNotification("n_2", "Booking Confirmed", "Priya Verma accepted Plumbing & Pipe Leak Fix (#b_101).", "BOOKING", "09:20 AM", false),
-      AppNotification("n_3", "Payment Receipt Sent", "Invoice INV-WVY-2026-102 emailed to your verified address.", "PAYMENT", "Yesterday", true),
-      AppNotification("n_4", "Verification Complete", "Your WorkVaya ID WVY-IN-2026-0001 is active and verified.", "VERIFICATION", "2 days ago", true)
-    )
-  )
+  private val _notifications = MutableStateFlow<List<AppNotification>>(emptyList())
   val notifications: StateFlow<List<AppNotification>> = _notifications.asStateFlow()
 
-  private val _emailLogs = MutableStateFlow(
-    listOf(
-      EmailLog("e_1", "rahul.sharma@workvaya.in", "Welcome to WorkVaya • ID WVY-IN-2026-0001 Created", "Registration", "DELIVERED", "15 Dec 2026, 09:00 AM"),
-      EmailLog("e_2", "rahul.sharma@workvaya.in", "Interview Invitation: Senior Electrician", "Interview", "DELIVERED", "21 Dec 2026, 10:15 AM"),
-      EmailLog("e_3", "priya.verma@workvaya.in", "New Service Booking #b_101 Assigned", "Provider Request", "DELIVERED", "21 Dec 2026, 09:20 AM"),
-      EmailLog("e_4", "rahul.sharma@workvaya.in", "Payment Receipt • ₹449.00 (INV-WVY-2026-101)", "Payment Receipt", "SENT", "21 Dec 2026, 09:18 AM"),
-      EmailLog("e_5", "arjun.hiring@buildright.in", "Verification Pending: Business GST Document", "Admin Alert", "FAILED", "20 Dec 2026, 04:12 PM")
-    )
-  )
+  private val _emailLogs = MutableStateFlow<List<EmailLog>>(emptyList())
   val emailLogs: StateFlow<List<EmailLog>> = _emailLogs.asStateFlow()
 
   private val _emailPreferences = MutableStateFlow(EmailPreferences())
   val emailPreferences: StateFlow<EmailPreferences> = _emailPreferences.asStateFlow()
 
-  private val _supportTickets = MutableStateFlow(
-    listOf(
-      SupportTicket("t_1", "u_1", "Rahul Sharma", "Invoice GST formatting help", "Could you confirm my company GST line on invoice INV-WVY-2026-102?", "Billing", "OPEN", "20 Dec 2026"),
-      SupportTicket("t_2", "u_4", "Ananya Nair", "Identity review turnaround", "Submitted my verification document yesterday, waiting for status.", "Verification", "IN_PROGRESS", "19 Dec 2026")
-    )
-  )
+  private val _supportTickets = MutableStateFlow<List<SupportTicket>>(emptyList())
   val supportTickets: StateFlow<List<SupportTicket>> = _supportTickets.asStateFlow()
 
-  private val _reports = MutableStateFlow(
-    listOf(
-      UserReport("rep_1", "JOB", "j_4", "Two-Wheeler Delivery Partner", "Requested salary clarification before applying", "Priya Verma", "OPEN", "20 Dec 2026")
-    )
-  )
+  private val _reports = MutableStateFlow<List<UserReport>>(emptyList())
   val reports: StateFlow<List<UserReport>> = _reports.asStateFlow()
 
-  private val _earnings = MutableStateFlow(
-    listOf(
-      EarningRecord("ern_1", "u_1", "INV-WVY-2026-101", "Switchboard Upgrade", 2400.0, 240.0, 2160.0, "SETTLED", "2026-12-19"),
-      EarningRecord("ern_2", "u_1", "INV-WVY-2026-102", "Solar Inverter Check", 1800.0, 180.0, 1620.0, "SETTLED", "2026-12-16"),
-      EarningRecord("ern_3", "u_1", "b_101", "AC Diagnostics", 899.0, 89.9, 809.1, "PENDING", "2026-12-21")
-    )
-  )
+  private val _earnings = MutableStateFlow<List<EarningRecord>>(emptyList())
   val earnings: StateFlow<List<EarningRecord>> = _earnings.asStateFlow()
 
-  private val _reviews = MutableStateFlow(
-    listOf(
-      ReviewItem("rev_1", "s_2", "Rahul Sharma", 5, "Arrived on time and fixed the leak cleanly. Transparent pricing.", "18 Dec 2026"),
-      ReviewItem("rev_2", "s_1", "Arjun Reddy", 5, "Safe wiring work and clean documentation.", "12 Dec 2026")
-    )
-  )
+  private val _reviews = MutableStateFlow<List<ReviewItem>>(emptyList())
   val reviews: StateFlow<List<ReviewItem>> = _reviews.asStateFlow()
+
+  private val marketScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  private val marketMutex = Mutex()
+  private val _marketplaceError = MutableStateFlow<String?>(null)
+  val marketplaceError: StateFlow<String?> = _marketplaceError.asStateFlow()
+
+  private suspend fun <T> marketAction(action: suspend (com.example.data.remote.WorkvayaApiService) -> T): Result<T> {
+    return marketMutex.withLock {
+      val uid = MarketplaceRemote.uid()
+      try {
+        val api = MarketplaceRemote.service()
+        val result = action(api)
+        check(uid != null && uid == MarketplaceRemote.uid() && _currentUser.value != null) { "Account changed. Sign in again." }
+        _marketplaceError.value = null
+        Result.success(result)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        val message = e.message ?: "Marketplace server unavailable. Try again."
+        if (uid == MarketplaceRemote.uid() && _currentUser.value != null) _marketplaceError.value = message
+        Result.failure(e)
+      }
+    }
+  }
+
+  suspend fun refreshMarketplace(): Result<Unit> = marketAction { api ->
+    val uid = MarketplaceRemote.uid()
+    val current = _currentUser.value ?: error("Sign in first.")
+    val worker = current.activeWorkspace == WorkspaceMode.WORKER_PROVIDER || current.activeWorkspace == WorkspaceMode.BOTH
+    val identity = MarketplaceRemote.checked(api.syncMarketplaceProfile(mapOf(
+      "enableProvider" to worker,
+      "area" to current.location.publicAreaLabel(),
+      "headline" to current.headline.takeUnless { it == "Verified WorkVaya Member" }.orEmpty(),
+      "experience" to current.experienceSummary,
+      "skills" to current.skills.map { it.name }
+    )))
+    val remoteListings = MarketplaceRemote.checked(api.getServices())
+    val remoteBookings = MarketplaceRemote.checked(api.getBookings())
+    val requirements = MarketplaceRemote.checked(api.getServiceRequirements())
+    val alerts = MarketplaceRemote.checked(api.marketplaceNotifications())
+    check(uid == MarketplaceRemote.uid() && _currentUser.value?.email == current.email) { "Account changed." }
+    val latest = _currentUser.value ?: error("Account changed.")
+    val synced = latest.copy(id = identity.id, workVayaId = identity.workVayaId)
+    _users.value = _users.value.filterNot { it.id == latest.id || it.id == identity.id || it.email == latest.email } + synced
+    _currentUser.value = synced
+    _listings.value = remoteListings
+    _bookings.value = remoteBookings
+    _serviceRequirements.value = requirements
+    _notifications.value = alerts.map { AppNotification(it.id,it.title,it.body,it.eventType,it.createdAt,it.isRead,it.orderRef) }
+    // Online payments are disabled; do not infer earnings from unpaid bookings.
+    _earnings.value = emptyList()
+  }
+
+  suspend fun requestBooking(service: ServiceListing, date: String, time: String, address: String, requestId: String): Result<Booking> {
+    val result = marketAction { api ->
+      MarketplaceRemote.checked(api.requestMarketplaceBooking(mapOf("serviceId" to service.id, "date" to date,
+        "time" to time, "address" to address, "requestId" to requestId)))
+    }
+    if (result.isSuccess) refreshMarketplace()
+    return result
+  }
+
+  suspend fun publishService(title: String, price: Double, duration: String, category: ServiceCategory): Result<ServiceListing> {
+    val ready = refreshMarketplace()
+    if (ready.isFailure) return Result.failure(ready.exceptionOrNull()!!)
+    val result = marketAction { api ->
+      MarketplaceRemote.checked(api.createService(mapOf("title" to title,"price" to price,"estimatedDuration" to duration,"category" to category.name)))
+    }
+    if (result.isSuccess) refreshMarketplace()
+    return result
+  }
+
+  suspend fun publishRequirement(serviceRequired:String, expectedBudget:Double, preferredDate:String, preferredTime:String, additionalDetails:String): Result<ServiceRequirement> {
+    val ready = refreshMarketplace()
+    if (ready.isFailure) return Result.failure(ready.exceptionOrNull()!!)
+    val result = marketAction { api ->
+      MarketplaceRemote.checked(api.postServiceRequirement(mapOf("serviceRequired" to serviceRequired,"expectedBudget" to expectedBudget,
+        "preferredDate" to preferredDate,"preferredTime" to preferredTime,"additionalDetails" to additionalDetails)))
+    }
+    if (result.isSuccess) refreshMarketplace()
+    return result
+  }
+
+  suspend fun loadPublicProfile(id:String): Result<MarketplacePublicProfileDto> =
+    marketAction { MarketplaceRemote.checked(it.marketplacePublicProfile(id)) }
 
   // ---------------- Identity & Auth ----------------
 
   fun loginWithEmail(email: String): Result<User> {
     val normalized = email.trim().lowercase(Locale.ROOT)
     val found = _users.value.find { it.email.lowercase(Locale.ROOT) == normalized }
-      ?: return Result.failure(IllegalArgumentException("No WorkVaya account found for this email. Create a unified account instead."))
+      ?: return Result.failure(IllegalArgumentException("No WorkVaya account found for this email. Please sign up first."))
     if (found.isSuspended) return Result.failure(IllegalStateException("This account is suspended. Contact WorkVaya Support."))
     _currentUser.value = found
+    _isDemoMode.value = false
     logEmail(found.email, "Security Alert: New Sign-In on Android", "Login Security", "DELIVERED")
     pushNotification("New Sign-In", "Signed in to ${found.workVayaId} via Email.", "SECURITY")
     return Result.success(found)
@@ -497,13 +211,26 @@ object WorkvayaRepository {
     return Result.success(newUser)
   }
 
-  fun loginWithGoogle(email: String, name: String): User {
+  fun loginWithGoogle(
+    email: String,
+    name: String,
+    onboardingCompletedOverride: Boolean? = null,
+    preferredRole: UserRole? = null
+  ): User {
     val normalized = email.trim().lowercase(Locale.ROOT)
     val existing = _users.value.find { it.email.lowercase(Locale.ROOT) == normalized }
     if (existing != null) {
-      val linked = existing.copy(googleLinked = true, emailVerified = true)
+      val resolvedRole = preferredRole?.takeIf { existing.roles.contains(it) } ?: existing.activeRole
+      val linked = existing.copy(
+        name = existing.name.ifBlank { name.trim() },
+        googleLinked = true,
+        emailVerified = true,
+        activeRole = resolvedRole,
+        onboardingCompleted = onboardingCompletedOverride ?: existing.onboardingCompleted
+      )
       replaceUser(linked)
       _currentUser.value = linked
+      _isDemoMode.value = false
       logEmail(linked.email, "Google Sign-In Linked to ${linked.workVayaId}", "Account Linking", "DELIVERED")
       return linked
     }
@@ -511,19 +238,137 @@ object WorkvayaRepository {
     val newUser = User(
       id = "u_${System.currentTimeMillis()}",
       workVayaId = "WVY-IN-2026-${nextNum.toString().padStart(4, '0')}",
-      name = name,
+      name = name.trim(),
+      headline = "",
       email = normalized,
       phone = "",
-      roles = emptyList(),
+      roles = listOf(UserRole.CUSTOMER),
       activeRole = UserRole.CUSTOMER,
+      location = UserLocation(),
       emailVerified = true,
+      phoneVerified = false,
+      idVerificationStatus = VerificationStatus.NOT_STARTED,
+      rating = 0.0,
+      completedJobsCount = 0,
       googleLinked = true,
-      onboardingCompleted = false
+      onboardingCompleted = onboardingCompletedOverride ?: false
     )
     _users.value = _users.value + newUser
     _currentUser.value = newUser
+    _isDemoMode.value = false
+    // Clear sample conversations/notifications for real non-demo accounts
+    _conversations.value = emptyList()
+    _notifications.value = emptyList()
     logEmail(normalized, "Welcome to WorkVaya • Account Created", "Registration", "DELIVERED")
     return newUser
+  }
+
+  fun restoreFirebaseUser(
+    email: String,
+    name: String,
+    emailVerified: Boolean,
+    googleLinked: Boolean,
+    onboardingCompletedOverride: Boolean? = null,
+    preferredRole: UserRole? = null
+  ): User {
+    val normalized = email.trim().lowercase(Locale.ROOT)
+    val existing = _users.value.find { it.email.lowercase(Locale.ROOT) == normalized }
+    if (existing != null) {
+      val resolvedRole = preferredRole?.takeIf { existing.roles.contains(it) } ?: existing.activeRole
+      val restored = existing.copy(
+        name = existing.name.ifBlank { name.trim() },
+        googleLinked = googleLinked,
+        emailVerified = emailVerified || existing.emailVerified,
+        activeRole = resolvedRole,
+        onboardingCompleted = onboardingCompletedOverride ?: existing.onboardingCompleted
+      )
+      replaceUser(restored)
+      _currentUser.value = restored
+      _isDemoMode.value = false
+      return restored
+    }
+    val nextNum = _users.value.size + 1
+    val newUser = User(
+      id = "u_${System.currentTimeMillis()}",
+      workVayaId = "WVY-IN-2026-${nextNum.toString().padStart(4, '0')}",
+      name = name.trim(),
+      headline = "",
+      email = normalized,
+      phone = "",
+      roles = listOf(UserRole.CUSTOMER),
+      activeRole = UserRole.CUSTOMER,
+      location = UserLocation(),
+      emailVerified = emailVerified,
+      phoneVerified = false,
+      idVerificationStatus = VerificationStatus.NOT_STARTED,
+      rating = 0.0,
+      completedJobsCount = 0,
+      googleLinked = googleLinked,
+      onboardingCompleted = onboardingCompletedOverride ?: false
+    )
+    _users.value = _users.value + newUser
+    _currentUser.value = newUser
+    _isDemoMode.value = false
+    _conversations.value = emptyList()
+    _notifications.value = emptyList()
+    return newUser
+  }
+
+  fun applyBackendSession(
+    userId: String,
+    workVayaId: String,
+    email: String,
+    name: String,
+    accountType: String,
+    partnerCapabilities: List<String>,
+    staffProfile: String,
+    onboardingCompletedOverride: Boolean? = null,
+    googleLinked: Boolean = true
+  ): User {
+    val serverRole = when (accountType.uppercase(Locale.ROOT)) {
+      "PLATFORM_STAFF" -> UserRole.PLATFORM_STAFF
+      "PARTNER" -> UserRole.PARTNER
+      else -> UserRole.CUSTOMER
+    }
+    val normalizedEmail = email.trim().lowercase(Locale.ROOT)
+    val existing = _users.value.find {
+      it.id == userId || (normalizedEmail.isNotBlank() && it.email.lowercase(Locale.ROOT) == normalizedEmail)
+    }
+    val allowedRoles = when (serverRole) {
+      UserRole.PLATFORM_STAFF -> listOf(UserRole.PLATFORM_STAFF, UserRole.PARTNER, UserRole.CUSTOMER)
+      UserRole.PARTNER -> listOf(UserRole.PARTNER, UserRole.CUSTOMER)
+      UserRole.CUSTOMER -> listOf(UserRole.CUSTOMER)
+    }
+    val nextUser = (existing ?: User(
+      id = userId,
+      workVayaId = workVayaId,
+      name = name.trim(),
+      email = normalizedEmail,
+      phone = "",
+      location = UserLocation()
+    )).copy(
+      id = userId,
+      workVayaId = workVayaId,
+      name = name.trim().ifBlank { existing?.name.orEmpty() },
+      email = normalizedEmail.ifBlank { existing?.email.orEmpty() },
+      roles = allowedRoles,
+      activeRole = serverRole,
+      partnerCapabilities = partnerCapabilities,
+      staffProfile = staffProfile,
+      emailVerified = true,
+      googleLinked = googleLinked,
+      onboardingCompleted = onboardingCompletedOverride ?: existing?.onboardingCompleted ?: (serverRole != UserRole.CUSTOMER)
+    )
+    if (existing != null) {
+      _users.value = _users.value.map { if (it.id == existing.id) nextUser else it }
+    } else {
+      _users.value = _users.value + nextUser
+      _conversations.value = emptyList()
+      _notifications.value = emptyList()
+    }
+    _currentUser.value = nextUser
+    _isDemoMode.value = false
+    return nextUser
   }
 
   fun registerAccount(name: String, email: String, phone: String): Result<User> {
@@ -534,26 +379,107 @@ object WorkvayaRepository {
         (normPhone.length >= 10 && normalizePhone(it.phone) == normPhone)
     }
     if (duplicate != null) {
-      return Result.failure(IllegalStateException("Account already exists (${duplicate.workVayaId}). One person = one unified WorkVaya account."))
+      return Result.failure(IllegalStateException("An account with this email or mobile number already exists."))
     }
     val nextNum = _users.value.size + 1
     val user = User(
       id = "u_${System.currentTimeMillis()}",
       workVayaId = "WVY-IN-2026-${nextNum.toString().padStart(4, '0')}",
       name = name.trim(),
+      headline = "",
       email = normEmail,
       phone = normPhone,
-      roles = emptyList(),
+      roles = listOf(UserRole.CUSTOMER),
       activeRole = UserRole.CUSTOMER,
-      phoneVerified = true,
-      emailVerified = normEmail.isNotBlank(),
+      location = UserLocation(),
+      phoneVerified = false,
+      emailVerified = false,
+      idVerificationStatus = VerificationStatus.NOT_STARTED,
+      rating = 0.0,
+      completedJobsCount = 0,
       onboardingCompleted = false
     )
     _users.value = _users.value + user
     _currentUser.value = user
-    logEmail(normEmail, "Welcome to WorkVaya • Your ID is ${user.workVayaId}", "Registration", "DELIVERED")
-    pushNotification("Welcome to WorkVaya!", "Complete onboarding to unlock all features.", "VERIFICATION")
+    _isDemoMode.value = false
+    _conversations.value = emptyList()
+    _notifications.value = emptyList()
+    logEmail(normEmail, "Welcome to WorkVaya • Verify Your Email", "Registration", "DELIVERED")
     return Result.success(user)
+  }
+
+  fun markEmailVerified() {
+    val current = _currentUser.value ?: return
+    val updated = current.copy(emailVerified = true)
+    replaceUser(updated)
+    _currentUser.value = updated
+  }
+
+  fun applyAsPartner(businessName: String, category: String, experience: String) {
+    val current = _currentUser.value ?: return
+    val updated = current.copy(
+      companyName = businessName.trim(),
+      businessCategory = category.trim(),
+      experienceSummary = experience.trim(),
+      partnerApplicationStatus = VerificationStatus.PENDING
+    )
+    replaceUser(updated)
+    _currentUser.value = updated
+    pushNotification(
+      title = "Partner Application Submitted",
+      body = "Your request to become a WORKVAYA service provider is under review. You'll be notified once approved.",
+      type = "VERIFICATION",
+      statusLabel = "Pending review"
+    )
+  }
+
+  fun updateProfileDetails(name: String, phone: String, headline: String, bio: String) {
+    val current = _currentUser.value ?: return
+    val updated = current.copy(
+      name = name.trim().ifBlank { current.name },
+      phone = if (phone.isNotBlank()) normalizePhone(phone) else current.phone,
+      headline = headline.trim(),
+      bio = bio.trim()
+    )
+    replaceUser(updated)
+    _currentUser.value = updated
+  }
+
+  fun addServiceArea(area: ServiceArea) {
+    val current = _currentUser.value ?: return
+    val next = if (area.isPrimary) {
+      current.serviceAreas.map { it.copy(isPrimary = false) } + area
+    } else {
+      current.serviceAreas + area
+    }
+    val updated = current.copy(serviceAreas = next)
+    replaceUser(updated)
+    _currentUser.value = updated
+  }
+
+  fun updateServiceArea(area: ServiceArea) {
+    val current = _currentUser.value ?: return
+    val next = current.serviceAreas.map { existing ->
+      when {
+        existing.id == area.id -> area
+        area.isPrimary -> existing.copy(isPrimary = false)
+        else -> existing
+      }
+    }
+    val updated = current.copy(serviceAreas = next)
+    replaceUser(updated)
+    _currentUser.value = updated
+  }
+
+  fun removeServiceArea(areaId: String) {
+    val current = _currentUser.value ?: return
+    val updated = current.copy(serviceAreas = current.serviceAreas.filterNot { it.id == areaId })
+    replaceUser(updated)
+    _currentUser.value = updated
+  }
+
+  fun rejectBooking(bookingId: String) {
+    updateBookingStatus(bookingId, BookingStatus.CANCELLED)
   }
 
   fun completeOnboarding(
@@ -605,10 +531,112 @@ object WorkvayaRepository {
   fun switchRole(role: UserRole) {
     val user = _currentUser.value ?: return
     if (user.roles.contains(role)) {
-      val updated = user.copy(activeRole = role)
+      val nextWorkspace = when (role) {
+        UserRole.PARTNER -> WorkspaceMode.WORKER_PROVIDER
+        UserRole.CUSTOMER -> WorkspaceMode.CUSTOMER
+        UserRole.PLATFORM_STAFF -> user.activeWorkspace
+      }
+      val updated = user.copy(activeRole = role, activeWorkspace = nextWorkspace)
       replaceUser(updated)
       _currentUser.value = updated
     }
+  }
+
+  /**
+   * Switches active workspace strictly among already-authorized workspaces without logging out
+   * or duplicating accounts. Returns false if the role is not activated yet.
+   */
+  fun switchWorkspace(mode: WorkspaceMode): Boolean {
+    val user = _currentUser.value ?: return false
+    if (!user.authorizedWorkspaces.contains(mode.key)) return false
+    val mappedRole = when {
+      user.roles.contains(UserRole.PLATFORM_STAFF) && user.activeRole == UserRole.PLATFORM_STAFF -> UserRole.PLATFORM_STAFF
+      (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) && user.roles.contains(UserRole.PARTNER) -> UserRole.PARTNER
+      else -> UserRole.CUSTOMER
+    }
+    val updated = user.copy(activeWorkspace = mode, activeRole = mappedRole)
+    replaceUser(updated)
+    _currentUser.value = updated
+    return true
+  }
+
+  /**
+   * Activates a workspace role after completing its role-specific onboarding/verification form.
+   * Never grants PLATFORM_STAFF or admin privileges.
+   */
+  fun activateWorkspace(
+    mode: WorkspaceMode,
+    headline: String = "",
+    businessName: String = "",
+    category: String = "",
+    experience: String = ""
+  ) {
+    val user = _currentUser.value ?: return
+    val nextAuthorized = (user.authorizedWorkspaces + WorkspaceMode.CUSTOMER.key + mode.key).distinct()
+    val nextRoles = when (mode) {
+      WorkspaceMode.WORKER_PROVIDER, WorkspaceMode.BOTH -> (user.roles + UserRole.PARTNER).distinct()
+      else -> user.roles
+    }
+    val nextRole = when (mode) {
+      WorkspaceMode.WORKER_PROVIDER, WorkspaceMode.BOTH -> UserRole.PARTNER
+      else -> if (user.activeRole == UserRole.PLATFORM_STAFF) UserRole.PLATFORM_STAFF else UserRole.CUSTOMER
+    }
+    val nextPartnerStatus = if (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) {
+      VerificationStatus.PENDING
+    } else user.partnerApplicationStatus
+
+    val updated = user.copy(
+      roles = nextRoles,
+      activeRole = nextRole,
+      authorizedWorkspaces = nextAuthorized,
+      activeWorkspace = mode,
+      headline = headline.trim().ifBlank { user.headline },
+      companyName = businessName.trim().ifBlank { user.companyName },
+      businessCategory = category.trim().ifBlank { user.businessCategory },
+      experienceSummary = experience.trim().ifBlank { user.experienceSummary },
+      partnerApplicationStatus = nextPartnerStatus,
+      partnerCapabilities = if (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) {
+        (user.partnerCapabilities + mode.displayName).distinct()
+      } else user.partnerCapabilities
+    )
+    replaceUser(updated)
+    _currentUser.value = updated
+    pushNotification(
+      title = "${mode.displayName} Activated",
+      body = "Switched to ${mode.displayName} mode on ${user.workVayaId}.",
+      type = "VERIFICATION",
+      statusLabel = if (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) "Pending review" else "Active"
+    )
+  }
+
+  fun hydrateWorkspaceAndAreas(
+    authorizedWorkspaces: List<String>,
+    activeWorkspace: WorkspaceMode,
+    serviceAreas: List<ServiceArea>? = null
+  ) {
+    val user = _currentUser.value ?: return
+    val allowedKeys = authorizedWorkspaces.filter { key ->
+      WorkspaceMode.entries.any { it.key == key }
+    }.ifEmpty { listOf(WorkspaceMode.CUSTOMER.key) }
+    val normalizedList = (allowedKeys + WorkspaceMode.CUSTOMER.key).distinct()
+    val safeActive = if (normalizedList.contains(activeWorkspace.key)) activeWorkspace else WorkspaceMode.CUSTOMER
+    val nextRoles = if (normalizedList.contains(WorkspaceMode.WORKER_PROVIDER.key) || normalizedList.contains(WorkspaceMode.BOTH.key)) {
+      (user.roles + UserRole.PARTNER).distinct()
+    } else user.roles
+    val nextRole = when {
+      user.activeRole == UserRole.PLATFORM_STAFF -> UserRole.PLATFORM_STAFF
+      (safeActive == WorkspaceMode.WORKER_PROVIDER || safeActive == WorkspaceMode.BOTH) && nextRoles.contains(UserRole.PARTNER) -> UserRole.PARTNER
+      else -> UserRole.CUSTOMER
+    }
+    val updated = user.copy(
+      roles = nextRoles,
+      activeRole = nextRole,
+      authorizedWorkspaces = normalizedList,
+      activeWorkspace = safeActive,
+      serviceAreas = serviceAreas ?: user.serviceAreas
+    )
+    replaceUser(updated)
+    _currentUser.value = updated
   }
 
   fun addRoleToCurrentUser(role: UserRole) {
@@ -618,7 +646,16 @@ object WorkvayaRepository {
       return
     }
     if (!user.roles.contains(role)) {
-      val updated = user.copy(roles = user.roles + role, activeRole = role)
+      val nextAuthorized = if (role == UserRole.PARTNER) {
+        (user.authorizedWorkspaces + WorkspaceMode.WORKER_PROVIDER.key).distinct()
+      } else user.authorizedWorkspaces
+      val nextWorkspace = if (role == UserRole.PARTNER) WorkspaceMode.WORKER_PROVIDER else user.activeWorkspace
+      val updated = user.copy(
+        roles = user.roles + role,
+        activeRole = role,
+        authorizedWorkspaces = nextAuthorized,
+        activeWorkspace = nextWorkspace
+      )
       replaceUser(updated)
       _currentUser.value = updated
       logEmail(user.email.ifBlank { user.phone }, "New Role Attached: ${role.displayName} (${user.workVayaId})", "Role Update", "DELIVERED")
@@ -691,6 +728,14 @@ object WorkvayaRepository {
 
   fun logout() {
     _currentUser.value = null
+    _isDemoMode.value = false
+    _users.value = emptyList()
+    _listings.value = emptyList()
+    _bookings.value = emptyList()
+    _serviceRequirements.value = emptyList()
+    _earnings.value = emptyList()
+    _notifications.value = emptyList()
+    _marketplaceError.value = null
   }
 
   private fun replaceUser(updated: User) {
@@ -804,118 +849,27 @@ object WorkvayaRepository {
 
   // ---------------- Services & Bookings ----------------
 
-  fun addServiceListing(
-    title: String,
-    category: ServiceCategory,
-    description: String,
-    price: Double,
-    pricingType: String,
-    photoPaths: List<String> = emptyList()
-  ) {
-    val user = _currentUser.value ?: return
-    val listing = ServiceListing(
-      id = "s_${System.currentTimeMillis().toString().takeLast(5)}",
-      title = title.trim(),
-      category = category,
-      description = description.trim(),
-      price = price,
-      pricingType = pricingType,
-      rating = 5.0,
-      reviewCount = 0,
-      providerId = user.id,
-      providerName = user.name,
-      providerVerified = user.isVerified,
-      location = user.location.shortLabel(),
-      distanceKm = 0.5,
-      isApproved = true,
-      photoPaths = photoPaths
-    )
-    _listings.value = listOf(listing) + _listings.value
-    logEmail(user.email.ifBlank { user.phone }, "Service Listing Submitted: ${listing.title}", "Service Listing", "DELIVERED")
+  fun addServiceListing(title:String, category:ServiceCategory, description:String, price:Double, pricingType:String, photoPaths:List<String> = emptyList()) {
+    _marketplaceError.value = "Use Services to publish a service with its duration."
   }
 
-  fun createBooking(
-    service: ServiceListing,
-    date: String,
-    time: String,
-    address: String,
-    notes: String,
-    paymentMethod: String = "UPI",
-    isQuotation: Boolean = false,
-    attachmentPaths: List<String> = emptyList()
-  ): Booking {
-    val user = _currentUser.value ?: defaultUsers.first()
-    val id = "b_${System.currentTimeMillis().toString().takeLast(5)}"
-    val inv = "INV-WVY-2026-${(200..999).random()}"
-    val payId = if (isQuotation) "" else "pay_rzp_${System.currentTimeMillis().toString().takeLast(6)}"
-    val booking = Booking(
-      id = id,
-      serviceId = service.id,
-      serviceTitle = service.title,
-      customerId = user.id,
-      customerName = user.name,
-      providerId = service.providerId,
-      providerName = service.providerName,
-      amount = service.price,
-      status = if (isQuotation) BookingStatus.REQUESTED else BookingStatus.ACCEPTED,
-      date = date,
-      time = time,
-      address = address,
-      notes = notes,
-      paymentId = payId,
-      paymentMethod = paymentMethod,
-      invoiceNumber = inv,
-      isQuotationRequest = isQuotation,
-      attachmentPaths = attachmentPaths
-    )
-    _bookings.value = listOf(booking) + _bookings.value
-
-    if (!isQuotation) {
-      val comm = service.price * 0.10
-      _earnings.value = listOf(
-        EarningRecord("ern_${System.currentTimeMillis()}", service.providerId, inv, service.title, service.price, comm, service.price - comm, "SETTLED", todayDate())
-      ) + _earnings.value
-      logEmail(user.email.ifBlank { user.phone }, "Payment Receipt • ₹${service.price} ($inv)", "Payment Receipt", "DELIVERED")
-    }
-    logEmail(user.email.ifBlank { user.phone }, if (isQuotation) "Quotation Requested: ${service.title}" else "Booking Confirmed: ${service.title}", "Booking", "DELIVERED")
-    pushNotification(if (isQuotation) "Quote Sent" else "Booking Confirmed", "${service.title} with ${service.providerName}", "BOOKING")
-    return booking
+  @Deprecated("Use requestBooking and display the server result")
+  fun createBooking(service:ServiceListing,date:String,time:String,address:String,notes:String,paymentMethod:String="UNPAID",
+    isQuotation:Boolean=false,attachmentPaths:List<String> = emptyList()): Booking? {
+    _marketplaceError.value = "Open a published service and submit a booking request."
+    return null
   }
 
-  fun updateBookingStatus(bookingId: String, status: BookingStatus) {
-    var updatedBooking: Booking? = null
-    _bookings.value = _bookings.value.map {
-      if (it.id == bookingId) {
-        val next = it.copy(status = status)
-        updatedBooking = next
-        next
-      } else it
-    }
-    updatedBooking?.let {
-      logEmail("customer@workvaya.in", "Booking #${it.id} is now ${status.label}", "Booking Update", "DELIVERED")
-      pushNotification("Booking ${status.label}", "${it.serviceTitle} updated to ${status.label}.", "BOOKING")
+  fun updateBookingStatus(bookingId:String,status:BookingStatus) {
+    marketScope.launch {
+      val result=marketAction { api -> MarketplaceRemote.checked(api.updateBookingStatus(bookingId,mapOf("status" to status.name))) }
+      if(result.isSuccess) refreshMarketplace()
     }
   }
 
-  fun submitReview(bookingId: String, rating: Int, comment: String) {
-    val user = _currentUser.value ?: return
-    var target: Booking? = null
-    _bookings.value = _bookings.value.map {
-      if (it.id == bookingId) {
-        val next = it.copy(status = BookingStatus.REVIEWED, reviewRating = rating, reviewText = comment)
-        target = next
-        next
-      } else it
-    }
-    target?.let {
-      _reviews.value = listOf(
-        ReviewItem("rev_${System.currentTimeMillis()}", it.serviceId, user.name, rating, comment, todayDate())
-      ) + _reviews.value
-      logEmail(user.email.ifBlank { user.phone }, "Review Published for ${it.serviceTitle}", "Review", "DELIVERED")
-    }
+  fun submitReview(bookingId:String,rating:Int,comment:String) {
+    _marketplaceError.value = "Public reviews are not enabled in this beta."
   }
-
-  // ---------------- Courses & Attendance ----------------
 
   fun enrollOrProgressCourse(courseId: String) {
     _courses.value = _courses.value.map { c ->
@@ -986,13 +940,49 @@ object WorkvayaRepository {
     }
   }
 
+  fun markNotificationRead(id: String) {
+    _notifications.value = _notifications.value.map {
+      if (it.id == id && !it.isRead) it.copy(isRead = true) else it
+    }
+  }
+
+  fun toggleNotificationRead(id: String) {
+    _notifications.value = _notifications.value.map {
+      if (it.id == id) it.copy(isRead = !it.isRead) else it
+    }
+  }
+
+  fun deleteNotification(id: String) {
+    _notifications.value = _notifications.value.filterNot { it.id == id }
+  }
+
   fun markAllNotificationsRead() {
     _notifications.value = _notifications.value.map { it.copy(isRead = true) }
   }
 
-  fun pushNotification(title: String, body: String, type: String) {
+  fun pushNotification(
+    title: String,
+    body: String,
+    type: String,
+    referenceId: String? = null,
+    amountLabel: String? = null,
+    channelLabel: String = "In-app",
+    statusLabel: String? = null
+  ) {
     _notifications.value = listOf(
-      AppNotification("n_${System.currentTimeMillis()}", title, body, type, "Just now", false)
+      AppNotification(
+        id = "n_${System.currentTimeMillis()}",
+        title = title,
+        body = body,
+        type = type,
+        timestamp = "Just now",
+        isRead = false,
+        referenceId = referenceId,
+        amountLabel = amountLabel,
+        channelLabel = channelLabel,
+        statusLabel = statusLabel,
+        groupLabel = "Today"
+      )
     ) + _notifications.value
   }
 
@@ -1046,7 +1036,7 @@ object WorkvayaRepository {
       recipient = recipient,
       subject = subject,
       eventType = eventType,
-      status = status,
+      status = if (status == "DELIVERED" || status == "SENT") "NOT_SENT" else status,
       timestamp = nowStamp()
     )
     _emailLogs.value = listOf(log) + _emailLogs.value
@@ -1054,7 +1044,7 @@ object WorkvayaRepository {
 
   fun retryEmail(emailId: String) {
     _emailLogs.value = _emailLogs.value.map {
-      if (it.id == emailId) it.copy(status = "DELIVERED", timestamp = nowStamp()) else it
+      if (it.id == emailId) it.copy(status = "NOT_SENT", timestamp = nowStamp()) else it
     }
   }
 
@@ -1078,10 +1068,7 @@ object WorkvayaRepository {
   }
 
   fun adminSettlePendingPayouts() {
-    _earnings.value = _earnings.value.map {
-      if (it.status == "PENDING") it.copy(status = "SETTLED") else it
-    }
-    logEmail("finance@workvaya.in", "Batch Provider Settlement Completed", "Settlement", "DELIVERED")
+    _marketplaceError.value = "Payouts are disabled in Beta-1."
   }
 
   // ---------------- WORKVAYA 2.0 Extensions ----------------
@@ -1183,5 +1170,19 @@ object WorkvayaRepository {
     logEmail(user.email.ifBlank { user.phone }, "Proposal Submitted: ${project.title}", "Project Proposal", "DELIVERED")
     pushNotification("Proposal Sent", "Sent to ${project.clientName} for ${project.title}.", "JOB")
     return true
+  }
+
+  fun addSimplifiedServiceListing(title:String,price:Double,duration:String) {
+    marketScope.launch { publishService(title,price,duration,ServiceCategory.OTHER) }
+  }
+  fun postServiceRequirement(serviceRequired:String,expectedBudget:Double,preferredDate:String,preferredTime:String,location:String,additionalDetails:String):ServiceRequirement? {
+    _marketplaceError.value = "Open Services Needed to post a requirement."
+    return null
+  }
+  fun respondToRequirement(requirementId:String) {
+    marketScope.launch {
+      val result = marketAction { MarketplaceRemote.checked(it.respondMarketplaceRequirement(requirementId)) }
+      if(result.isSuccess) refreshMarketplace()
+    }
   }
 }

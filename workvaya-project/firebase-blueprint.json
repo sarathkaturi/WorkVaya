@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile isolated under /users/{userId}. Clients always write FieldValue.serverTimestamp() for timestamps.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (1-80 characters)."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional verified user email address (max 160 characters)."
+        },
+        "languageCode": {
+          "type": "string",
+          "description": "Preferred app language code (e.g., EN, HI, TE, UR)."
+        },
+        "city": {
+          "type": "string",
+          "description": "Preferred city/town name (max 80 characters)."
+        },
+        "activeRole": {
+          "type": "string",
+          "enum": ["CUSTOMER", "PARTNER"],
+          "description": "Self-selectable marketplace role; PLATFORM_STAFF cannot be assigned by clients."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last-update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "languageCode", "city", "activeRole", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "User-scoped service booking stored at /users/{userId}/bookings/{bookingId}.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Service category identifier (1-64 characters)."
+        },
+        "title": {
+          "type": "string",
+          "description": "Booking title or summary (1-140 characters)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "in_progress", "completed", "cancelled"],
+          "description": "Current booking lifecycle status."
+        },
+        "amountInr": {
+          "type": "number",
+          "description": "Total booking amount in INR (0 to 10,000,000)."
+        },
+        "addressLabel": {
+          "type": "string",
+          "description": "Optional service address label (max 200 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated last-update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "categoryId", "title", "status", "amountInr", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private profile document strictly readable and writable only by the owner."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "User-scoped service bookings subcollection strictly isolated to the owner."
+    }
+  }
+}

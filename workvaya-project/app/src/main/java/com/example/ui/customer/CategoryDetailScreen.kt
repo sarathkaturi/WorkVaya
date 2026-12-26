@@ -70,65 +70,8 @@ fun CategoryDetailScreen(
   }
 
   checkoutOffer?.let { (title, amount) ->
-    CheckoutDialog(
-      serviceTitle = title,
-      amount = amount,
-      onDismiss = { checkoutOffer = null },
-      onPaymentSuccess = { _, method ->
-        val fakeListing = ServiceListing(
-          id = "cat_${category.id}",
-          title = title,
-          category = ServiceCategory.HOME_SERVICES,
-          providerId = "u_2",
-          providerName = "${category.shortName} Partner",
-          description = notes.ifBlank { "${category.name} — $selectedService" },
-          price = amount,
-          pricingType = if (method == "Quote") "Quote" else "Fixed",
-          rating = 4.8,
-          reviewCount = 42,
-          location = userLocation.shortLabel(),
-          providerVerified = true
-        )
-        WorkvayaRepository.createBooking(
-          service = fakeListing,
-          date = "2026-12-27",
-          time = "11:30 AM",
-          address = fieldA.ifBlank { userLocation.fullLabel() },
-          notes = notes.ifBlank { selectedService },
-          paymentMethod = method,
-          isQuotation = method == "Quote",
-          attachmentPaths = attachedPhotoPaths
-        )
-        val kind = when (category.workflowType) {
-          CategoryWorkflowType.RIDE -> TransactionKind.RIDE
-          CategoryWorkflowType.FOOD -> TransactionKind.FOOD_ORDER
-          CategoryWorkflowType.GROCERY, CategoryWorkflowType.SHOPPING -> TransactionKind.CART_ORDER
-          CategoryWorkflowType.HOME_SERVICE -> TransactionKind.HOME_SERVICE
-          CategoryWorkflowType.TRAVEL -> TransactionKind.TRAVEL
-          CategoryWorkflowType.DELIVERY -> TransactionKind.DELIVERY
-          else -> TransactionKind.OTHER
-        }
-        val txnRes = SuperAppOperations.recordServiceTransaction(
-          kind = kind,
-          title = title,
-          addressLabel = fieldA.ifBlank { userLocation.shortLabel() },
-          baseAmount = amount,
-          workflowType = category.workflowType,
-          idempotencyKey = "cat-${category.id}-${title.hashCode()}-${System.currentTimeMillis() / 10000}",
-          partnerName = "${category.shortName} Verified Partner",
-          etaText = if (kind == TransactionKind.RIDE) "4 mins away" else "25–35 mins"
-        )
-        checkoutOffer = null
-        statusMessage = if (method == "Quote") {
-          "Quotation request sent for $title (demo sandbox)."
-        } else {
-          txnRes.fold(
-            onSuccess = { t -> "Confirmed ${t.id} (GST ₹${String.format("%.2f", t.gstAmount)}). Track live in Orders & Ops!" },
-            onFailure = { e -> e.message ?: "Request already processed." }
-          )
-        }
-      }
-    )
+    CheckoutDialog(serviceTitle = title, amount = amount, onDismiss = { checkoutOffer = null },
+      onPaymentSuccess = { _, _ -> checkoutOffer = null })
   }
 
   LazyColumn(

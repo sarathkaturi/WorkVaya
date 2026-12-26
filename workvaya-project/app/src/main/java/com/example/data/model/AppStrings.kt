@@ -11,6 +11,7 @@ data class LocalizedCopy(
   val tabWork: String,
   val tabChats: String,
   val tabProfile: String,
+  val tabServices: String = "Services",
   val greetingPrefix: String,
   val searchHint: String,
   val cameraSearch: String,

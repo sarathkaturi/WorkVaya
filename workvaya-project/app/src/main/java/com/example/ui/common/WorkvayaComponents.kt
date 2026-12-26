@@ -1,6 +1,7 @@
 package com.example.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,10 +20,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.model.*
 import com.example.ui.theme.WorkvayaBurgundy
 import com.example.ui.theme.WorkvayaButtonGradient
@@ -31,21 +35,17 @@ import com.example.ui.theme.WorkvayaPurple
 
 @Composable
 fun WorkvayaBrandMark(modifier: Modifier = Modifier, size: Int = 44, onGradient: Boolean = false) {
-  Box(
-    modifier = modifier
-      .size(size.dp)
-      .clip(RoundedCornerShape((size * 0.3f).dp))
-      .background(
-        if (onGradient) Brush.linearGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.12f)))
-        else WorkvayaHeaderGradient
-      ),
-    contentAlignment = Alignment.Center
+  Surface(
+    modifier = modifier.size(size.dp),
+    shape = CircleShape,
+    color = Color.Transparent,
+    shadowElevation = if (onGradient) 10.dp else 4.dp
   ) {
-    Icon(
-      imageVector = Icons.Filled.VerifiedUser,
-      contentDescription = "WorkVaya Brand Mark",
-      tint = Color.White,
-      modifier = Modifier.size((size * 0.56f).dp)
+    Image(
+      painter = painterResource(id = R.drawable.workvaya_app_logo),
+      contentDescription = "WORKVAYA Official Logo",
+      contentScale = ContentScale.Crop,
+      modifier = Modifier.fillMaxSize().clip(CircleShape)
     )
   }
 }
@@ -436,81 +436,10 @@ fun LocationPickerDialog(
   onSave: (UserLocation) -> Unit,
   onDismiss: () -> Unit
 ) {
-  var state by remember { mutableStateOf(initial.state.ifBlank { "Telangana" }) }
-  var district by remember { mutableStateOf(initial.district) }
-  var city by remember { mutableStateOf(initial.cityOrVillage) }
-  var mandal by remember { mutableStateOf(initial.mandalOrTaluk) }
-  var pin by remember { mutableStateOf(initial.pinCode) }
-  var showStates by remember { mutableStateOf(false) }
-
-  Dialog(onDismissRequest = onDismiss) {
-    Surface(
-      shape = RoundedCornerShape(24.dp),
-      color = MaterialTheme.colorScheme.surface,
-      modifier = Modifier.fillMaxWidth()
-    ) {
-      Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text("Location (India)", style = MaterialTheme.typography.titleLarge)
-          IconButton(onClick = onDismiss) {
-            Icon(Icons.Filled.Close, contentDescription = "Close")
-          }
-        }
-        Text("28 States & 8 Union Territories supported.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-        OutlinedButton(
-          onClick = { showStates = !showStates },
-          modifier = Modifier.fillMaxWidth().height(48.dp),
-          shape = RoundedCornerShape(12.dp)
-        ) {
-          Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(modifier = Modifier.width(8.dp))
-          Text(state, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-          Icon(if (showStates) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
-        }
-
-        if (showStates) {
-          LazyColumn(modifier = Modifier.height(160.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(IndiaLocations.allStates) { s ->
-              Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (s == state) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier.fillMaxWidth().clickable {
-                  state = s
-                  val firstDist = IndiaLocations.districtsFor(s).firstOrNull().orEmpty()
-                  district = firstDist
-                  city = firstDist
-                  showStates = false
-                }
-              ) {
-                Text(s, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
-              }
-            }
-          }
-        }
-
-        OutlinedTextField(value = district, onValueChange = { district = it }, label = { Text("District") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
-        OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text("City / Town / Village") }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(value = mandal, onValueChange = { mandal = it }, label = { Text("Mandal / Taluk") }, modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(12.dp))
-          OutlinedTextField(value = pin, onValueChange = { pin = it.filter { c -> c.isDigit() }.take(6) }, label = { Text("PIN Code") }, modifier = Modifier.weight(0.8f), singleLine = true, shape = RoundedCornerShape(12.dp))
-        }
-
-        Button(
-          onClick = {
-            onSave(UserLocation("India", state, district, city, mandal, pin))
-            onDismiss()
-          },
-          modifier = Modifier.fillMaxWidth().height(48.dp),
-          shape = RoundedCornerShape(12.dp)
-        ) {
-          Text("Save Location", fontWeight = FontWeight.Bold)
-        }
-      }
-    }
-  }
+  LocationAndRadiusDialog(
+    initialLocation = initial,
+    isProviderMode = false,
+    onSaveCustomerLocation = { updated, _ -> onSave(updated) },
+    onDismiss = onDismiss
+  )
 }
