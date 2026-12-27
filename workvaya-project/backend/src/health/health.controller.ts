@@ -33,7 +33,7 @@ export class HealthController {
       paymentsEnabled: false,
       mediaEnabled,
       apiRevision: 'v1-date-only-avatar-1',
-      features: { dateOnlyRequests: true, profilePhotoUploadsEnabled: mediaEnabled },
+      features: { directPaymentRequests: true,  dateOnlyRequests: true, profilePhotoUploadsEnabled: mediaEnabled },
       ...(storageStatus ? { storage: storageStatus } : {}),
     };
   }

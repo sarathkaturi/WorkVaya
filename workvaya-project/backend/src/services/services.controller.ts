@@ -7,7 +7,7 @@ import { MediaPurpose, MediaStatus, MediaVisibility } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MarketplaceAuth } from '../marketplace/marketplace-auth';
 import { PrivateStorageService } from '../media/storage.service';
-import { required, optional, price, schedule, optionalSchedule, category, listing } from '../marketplace/marketplace-data';
+import { required, optional, price, schedule, optionalSchedule, category, listing, requireMobileAndBookingConsent } from '../marketplace/marketplace-data';
 
 @Controller('services')
 export class ServicesController {
@@ -24,6 +24,7 @@ export class ServicesController {
     const skills=Array.isArray(body.skills)?body.skills.slice(0,20).map(s=>required(s,'skill',80)):[];
     const enableProvider = body.enableProvider === true;
     if (enableProvider) {
+      requireMobileAndBookingConsent(u, 'activate worker mode');
       if (!u.emailVerifiedAt) {
         throw new BadRequestException('Verified email is required before activating worker mode.');
       }
@@ -110,6 +111,7 @@ export class ServicesController {
   @Post()
   async create(@Headers('authorization') h:string,@Body() b:Record<string,unknown>) {
     const u=await this.auth.user(h); this.auth.provider(u);
+    requireMobileAndBookingConsent(u, 'publish a service');
     const duration=required(b.estimatedDuration,'duration',80);
     const row=await this.prisma.serviceListing.create({data:{providerId:u.id,title:required(b.title,'service name',140),
       category:category(b.category),description:optional(b.description),price:price(b.price),pricingType:'Fixed',
@@ -207,6 +209,7 @@ export class ServicesController {
   @Post('requirements')
   async requirement(@Headers('authorization') h:string,@Body() b:Record<string,unknown>) {
     const u=await this.auth.user(h);
+    requireMobileAndBookingConsent(u, 'post a service request');
     return this.view(await this.prisma.serviceRequirement.create({
       data:{customerId:u.id,customerName:u.name,...await this.fields(u,b)}
     }));
@@ -240,6 +243,7 @@ export class ServicesController {
   @Post('requirements/:id/respond')
   async respond(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:Record<string,unknown>={}) {
     const u=await this.auth.user(h); this.auth.provider(u);
+    requireMobileAndBookingConsent(u, 'submit a quotation');
     return this.prisma.$transaction(async tx=>{
       const r=await this.lock(tx,id);
       if(!nearby(u,r))throw new ForbiddenException('Outside the service area or your own request.');
@@ -267,6 +271,7 @@ export class ServicesController {
   @Post('requirements/:id/confirm')
   async confirm(@Headers('authorization') h:string,@Param('id') id:string,@Body() b:Record<string,unknown>) {
     const u=await this.auth.user(h);
+    requireMobileAndBookingConsent(u, 'confirm a booking');
     return this.prisma.$transaction(async tx=>{
       const r=await this.lock(tx,id);
       if(r.customerId!==u.id)throw new ForbiddenException();

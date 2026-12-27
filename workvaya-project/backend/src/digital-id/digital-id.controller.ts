@@ -272,6 +272,11 @@ export class DigitalIdController {
         });
       }
 
+      const publicPhone =
+        isWorker && Boolean(user.phoneVerifiedAt) && Boolean(user.phone) && Boolean(user.publicQrContactConsent)
+          ? user.phone
+          : null;
+
       return this.respondVerify(res, 200, wantsJson, {
         status: 'Active Account',
         valid: true,
@@ -280,11 +285,13 @@ export class DigitalIdController {
         displayName: user.name,
         publicArea: isWorker ? user.publicArea : '',
         headline: isWorker ? user.publicHeadline : '',
+        experience: isWorker ? user.publicExperience : '',
         skills: isWorker ? skills : [],
         completedJobs: isWorker ? completedJobs : null,
         rating: null, // Genuine ratings only when rating records exist
         avatarUrl: avatarSignedUrl,
         publicWorkProofs: publicProofs,
+        publicPhone,
         badges,
         joinedAt: user.createdAt.toISOString(),
       });
@@ -309,11 +316,13 @@ export class DigitalIdController {
       displayName?: string;
       publicArea?: string;
       headline?: string;
+      experience?: string;
       skills?: string[];
       completedJobs?: number | null;
       rating?: number | null;
       avatarUrl?: string | null;
       publicWorkProofs?: string[];
+      publicPhone?: string | null;
       publicOptIn?: boolean;
       badges?: ReturnType<typeof computeVerificationBadges>;
       joinedAt?: string;
@@ -333,7 +342,17 @@ export class DigitalIdController {
           ${badgePill(payload.badges.mobileVerified ? 'Mobile Verified' : 'Mobile Not Verified', payload.badges.mobileVerified)}
           ${badgePill('Profile Completed', payload.badges.profileCompleted)}
           ${badgePill('Account Active', payload.badges.accountActive)}
-          ${badgePill(payload.badges.identityVerified ? 'Identity Verified' : 'Identity Not Verified', payload.badges.identityVerified)}
+        </div>`
+      : '';
+
+    const cleanPhone = payload.publicPhone ? payload.publicPhone.trim() : '';
+    const contactHtml = cleanPhone
+      ? `<div class="section">
+          <h3>Verified Contact</h3>
+          <div class="meta"><strong>Mobile:</strong> ${escapeHtml(cleanPhone)}</div>
+          <div class="actions">
+            <a class="btn call" href="tel:${escapeHtml(cleanPhone)}">Call Worker</a>
+          </div>
         </div>`
       : '';
 
@@ -371,6 +390,9 @@ export class DigitalIdController {
     .chip { background: #EEF2FF; color: #3730A3; padding: 4px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; }
     .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .gallery img { width: 100%; height: 110px; object-fit: cover; border-radius: 10px; }
+    .actions { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; color: #fff; }
+    .btn.call { background: #2D112B; }
     .avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid #F5C451; margin-bottom: 8px; }
     .disclaimer { margin-top: 18px; padding-top: 12px; border-top: 1px solid #E5E7EB; font-size: 12px; color: #6B7280; line-height: 1.45; }
   </style>
@@ -388,12 +410,14 @@ export class DigitalIdController {
       ${payload.role ? `<div class="meta"><strong>Role:</strong> ${escapeHtml(payload.role)}</div>` : ''}
       ${payload.publicArea ? `<div class="meta"><strong>Service Area:</strong> ${escapeHtml(payload.publicArea)}</div>` : ''}
       ${payload.headline ? `<div class="meta">${escapeHtml(payload.headline)}</div>` : ''}
+      ${payload.experience ? `<div class="meta"><strong>Experience:</strong> ${escapeHtml(payload.experience)}</div>` : ''}
       ${payload.completedJobs !== null && payload.completedJobs !== undefined ? `<div class="meta"><strong>Completed Jobs:</strong> ${payload.completedJobs}</div>` : ''}
       ${payload.rating !== null && payload.rating !== undefined ? `<div class="meta"><strong>Rating:</strong> ${payload.rating}</div>` : ''}
       ${payload.joinedAt ? `<div class="meta"><strong>Member Since:</strong> ${escapeHtml(payload.joinedAt.slice(0, 10))}</div>` : ''}
       ${payload.message ? `<div class="meta">${escapeHtml(payload.message)}</div>` : ''}
       ${badgesHtml}
       ${skillsHtml}
+      ${contactHtml}
       ${proofsHtml}
       <div class="disclaimer">
         This QR code verifies WorkVaya account status only. It does not verify the physical identity of the person presenting the QR code.

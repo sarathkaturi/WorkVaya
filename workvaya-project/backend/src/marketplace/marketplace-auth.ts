@@ -54,7 +54,7 @@ export class MarketplaceAuth {
       });
     } catch { throw new ServiceUnavailableException('Firebase verification unavailable.'); }
     if (!response.ok) throw new UnauthorizedException('Firebase session is invalid or expired.');
-    const payload = await response.json() as {users?: Array<{localId:string;email?:string;emailVerified?:boolean;displayName?:string;disabled?:boolean;validSince?:string}>};
+    const payload = await response.json() as {users?: Array<{localId:string;email?:string;emailVerified?:boolean;displayName?:string;disabled?:boolean;validSince?:string;phoneNumber?:string}>};
     const account = payload.users?.[0];
     if (!account || account.localId !== claims.sub || account.disabled ||
         !account.emailVerified || !account.email ||
@@ -81,9 +81,30 @@ export class MarketplaceAuth {
       });
     }
     if (user.isSuspended) throw new ForbiddenException('Account suspended.');
+    const rawPhone = typeof account.phoneNumber === 'string' ? account.phoneNumber.trim() : '';
+    if (/^\+[1-9]\d{7,14}$/.test(rawPhone) && (user.phone !== rawPhone || !user.phoneVerifiedAt)) {
+      const phoneHolder = await this.prisma.user.findUnique({ where: { phone: rawPhone } });
+      if (!phoneHolder || phoneHolder.id === user.id) {
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: {
+            phone: rawPhone,
+            phoneVerifiedAt: user.phone === rawPhone && user.phoneVerifiedAt ? user.phoneVerifiedAt : new Date(),
+          },
+        });
+      }
+    }
     return user;
   }
   provider(user: User) {
     if (!user.providerEnabled) throw new ForbiddenException('Activate your service provider profile first.');
+  }
+  requireMobileAndBookingConsent(user: User, action = 'continue') {
+    if (!user.phoneVerifiedAt || !user.phone) {
+      throw new ForbiddenException(`Verify your mobile number via SMS OTP in Profile before you can ${action}.`);
+    }
+    if (!user.bookingContactConsent) {
+      throw new ForbiddenException(`Enable "Share contact details during accepted bookings" in Profile before you can ${action}.`);
+    }
   }
 }

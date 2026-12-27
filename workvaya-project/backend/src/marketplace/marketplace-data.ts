@@ -1,5 +1,25 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Booking, ServiceListing, User } from '@prisma/client';
+export function normalizeIndianMobile(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim().replace(/[\s-]/g, '');
+  const digits = trimmed.startsWith('+91') ? trimmed.slice(3) : trimmed;
+  if (!/^[6-9]\d{9}$/.test(digits)) return null;
+  return `+91${digits}`;
+}
+
+export function isValidIndianMobile(raw: unknown): boolean {
+  return normalizeIndianMobile(raw) !== null;
+}
+
+export function requireMobileAndBookingConsent(user: User, action = 'continue') {
+  if (!isValidIndianMobile(user.phone)) {
+    throw new ForbiddenException(`Save a valid 10-digit Indian mobile number (+91) in Profile before you can ${action}.`);
+  }
+  if (!user.bookingContactConsent) {
+    throw new ForbiddenException(`Enable "Share contact details during accepted bookings" in Profile before you can ${action}.`);
+  }
+}
 export function required(value:unknown, label:string, max=200):string {
   if(typeof value!=='string'||!value.trim()||value.trim().length>max) throw new BadRequestException('Invalid '+label);
   return value.trim();
@@ -74,7 +94,7 @@ export function listing(row:ServiceListing & {provider:Pick<User,'name'>}, photo
 export function booking(row:Booking & {user:Pick<User,'name'>}) {
   return {id:row.id,serviceId:row.serviceId,serviceTitle:row.serviceTitle,customerId:row.userId,customerName:row.user.name,
     providerId:row.providerId,providerName:row.providerName,amount:row.amount,status:row.status.toUpperCase(),date:row.date,time:row.time,
-    address:row.status==='SCHEDULED'||row.status==='CANCELLED'?'':row.address,notes:row.notes??'',paymentId:'',paymentMethod:'UNPAID',invoiceNumber:row.invoiceNumber,isQuotationRequest:false};
+    address:row.status==='SCHEDULED'||row.status==='CANCELLED'?'':row.address,notes:row.notes??'',paymentId:row.paymentId??'',paymentMethod:row.paymentMethod,invoiceNumber:row.invoiceNumber,isQuotationRequest:false};
 }
 export function transition(current:string,next:string,isProvider:boolean,isCustomer:boolean):boolean {
   if(next==='CANCELLED') return (isProvider||isCustomer)&&['SCHEDULED','ACCEPTED'].includes(current);

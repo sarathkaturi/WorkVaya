@@ -39,8 +39,10 @@ model User {
   publicSkills          Json        @default("[]") @map("public_skills")
   publicVerifyToken     String?     @unique @map("public_verify_token")
   publicVerifyRevokedAt DateTime?   @map("public_verify_revoked_at")
-  customerPublicOptIn   Boolean     @default(false) @map("customer_public_opt_in")
-  identityVerifiedAt    DateTime?   @map("identity_verified_at")
+  customerPublicOptIn    Boolean     @default(false) @map("customer_public_opt_in")
+  bookingContactConsent  Boolean     @default(false) @map("booking_contact_consent")
+  publicQrContactConsent Boolean     @default(false) @map("public_qr_contact_consent")
+  identityVerifiedAt     DateTime?   @map("identity_verified_at")
   avatarUrl             String      @default("") @map("avatar_url")
   serviceRequirements   ServiceRequirement[]
   requirementResponses RequirementResponse[]
@@ -86,6 +88,7 @@ model ServiceListing {
 }
 
 model Booking {
+  directPayment DirectPayment?
   id            String   @id @default(uuid())
   userId        String   @map("user_id")
   serviceId     String   @map("service_id")
@@ -403,4 +406,18 @@ model RequirementResponse {
   provider User @relation(fields: [providerId], references: [id], onDelete: Cascade)
   @@unique([requirementId, providerId])
   @@map("requirement_responses")
+}
+
+
+model DirectPayment {
+  bookingId   String @id @map("booking_id")
+  reference   String @unique
+  amountPaise Int @map("amount_paise")
+  vpa         String?
+  state       String @default("OPEN")
+  method      String?
+  confirmedAt DateTime? @map("confirmed_at")
+  version     Int @default(0)
+  booking     Booking @relation(fields:[bookingId], references:[id], onDelete:Restrict)
+  @@map("direct_payments")
 }

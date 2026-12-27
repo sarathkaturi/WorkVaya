@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, Post, Patch, Param, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MarketplaceAuth } from '../marketplace/marketplace-auth';
-import { booking, optional, required, schedule, transition } from '../marketplace/marketplace-data';
+import { booking, optional, required, schedule, transition, requireMobileAndBookingConsent } from '../marketplace/marketplace-data';
 import { randomUUID } from 'crypto';
 @Controller()
 export class BookingsController {
@@ -14,6 +14,7 @@ export class BookingsController {
   @Post('bookings')
   async create(@Headers('authorization') h:string,@Body() b:Record<string,unknown>) {
     const u=await this.auth.user(h);
+    requireMobileAndBookingConsent(u, 'book a service');
     const key=u.id+':'+required(b.requestId,'request ID',100);
     const old=await this.prisma.booking.findUnique({where:{requestKey:key},include:{user:{select:{name:true}}}});
     if(old)return booking(old);
@@ -37,8 +38,16 @@ export class BookingsController {
     if(!row)throw new NotFoundException('Booking not found.');
     if(row.userId!==u.id&&row.providerId!==u.id)throw new ForbiddenException();
     const next=required(b.status,'status',30).toUpperCase();
+    if (next === 'ACCEPTED') {
+      requireMobileAndBookingConsent(u, 'accept an appointment');
+    }
     if(!transition(row.status,next,row.providerId===u.id,row.userId===u.id))throw new BadRequestException('Invalid booking status transition.');
     return this.prisma.$transaction(async tx=>{
+      if(next==='CANCELLED'){
+        await tx.$queryRaw`SELECT id FROM bookings WHERE id=${id} FOR UPDATE`;
+        const payment=await tx.directPayment.findUnique({where:{bookingId:id}});
+        if(payment && payment.state!=='OPEN')throw new ConflictException('Resolve the payment with the worker before cancellation.');
+      }
       const result=await tx.booking.updateMany({where:{id,status:row.status},data:{status:next}});
       if(result.count!==1)throw new ConflictException('Booking changed. Refresh and retry.');
       const updated=await tx.booking.findUniqueOrThrow({where:{id},include:{user:{select:{name:true}}}});
