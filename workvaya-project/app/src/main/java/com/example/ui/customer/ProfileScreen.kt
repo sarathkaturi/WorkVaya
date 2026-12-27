@@ -35,6 +35,7 @@ fun ProfileScreen(
   onLogout: () -> Unit
 ) {
   val user by viewModel.currentUser.collectAsState()
+  val digitalIdAvailable by viewModel.isDigitalIdAvailable.collectAsState()
   val activeUser = user ?: return
   val strings = AppStrings.forLanguage(activeUser.language)
   val jobs by WorkvayaRepository.jobs.collectAsState()
@@ -42,12 +43,19 @@ fun ProfileScreen(
   val applications by WorkvayaRepository.applications.collectAsState()
   val bookings by WorkvayaRepository.bookings.collectAsState()
   val supportTickets by WorkvayaRepository.supportTickets.collectAsState()
+  val contactPrivacy by WorkvayaRepository.contactPrivacy.collectAsState()
+  var showMobileContact by remember { mutableStateOf(false) }
 
   var showLocationDialog by remember { mutableStateOf(false) }
   var showSavedDialog by remember { mutableStateOf(false) }
+  var showDigitalId by remember { mutableStateOf(false) }
   var showPartnerApp by remember { mutableStateOf(false) }
   var showSupport by remember { mutableStateOf(false) }
   var bannerMsg by remember { mutableStateOf("") }
+
+  if (showDigitalId && digitalIdAvailable) {
+    DigitalIdDialog(user = activeUser, onDismiss = { showDigitalId = false })
+  }
 
   val savedJobs = remember(jobs, savedJobIds) { jobs.filter { savedJobIds.contains(it.id) } }
   val myBookingsCount = remember(bookings, activeUser.id) {
@@ -100,35 +108,41 @@ fun ProfileScreen(
   }
 
   if (showPartnerApp) {
+    val hasPhoto = com.example.data.media.WorkvayaMediaManager.hasUploadedProfilePhoto(activeUser.id)
+    val missing = activeUser.missingWorkerRequirements(hasPhoto)
     var businessName by remember { mutableStateOf(activeUser.companyName) }
-    var category by remember { mutableStateOf("") }
-    var experience by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(activeUser.businessCategory) }
+    var experience by remember { mutableStateOf(activeUser.experienceSummary) }
     AlertDialog(
       onDismissRequest = { showPartnerApp = false },
-      title = { Text("Become a Service Provider") },
+      title = { Text("Activate Worker Mode") },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
-            "Submit an application to offer services on WORKVAYA. Our team reviews every request before enabling partner features.",
+            if (missing.isEmpty()) {
+              "All worker requirements are satisfied. Worker mode activates automatically — no manual approval needed."
+            } else {
+              "Complete the following requirements to activate worker mode automatically:\n• ${missing.joinToString("\n• ")}"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
-          OutlinedTextField(value = businessName, onValueChange = { businessName = it }, label = { Text("Business / Provider Name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-          OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Service Category *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-          OutlinedTextField(value = experience, onValueChange = { experience = it }, label = { Text("Experience Summary") }, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = businessName, onValueChange = { businessName = it }, label = { Text("Business / Provider Name (Optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+          OutlinedTextField(value = category, onValueChange = { category = it }, label = { Text("Service Category (Optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+          OutlinedTextField(value = experience, onValueChange = { experience = it }, label = { Text("Experience Summary (Optional)") }, modifier = Modifier.fillMaxWidth())
         }
       },
       confirmButton = {
         Button(
-          enabled = businessName.isNotBlank() && category.isNotBlank(),
+          enabled = missing.isEmpty(),
           onClick = {
             viewModel.applyAsPartner(businessName.trim(), category.trim(), experience.trim())
             showPartnerApp = false
-            bannerMsg = "Partner application submitted for approval."
+            bannerMsg = "Worker mode activated."
           }
-        ) { Text("Submit") }
+        ) { Text("Activate Now") }
       },
-      dismissButton = { TextButton(onClick = { showPartnerApp = false }) { Text("Cancel") } }
+      dismissButton = { TextButton(onClick = { showPartnerApp = false }) { Text("Close") } }
     )
   }
 
@@ -237,36 +251,36 @@ fun ProfileScreen(
         }
       }
 
-      // Become a Service Provider
+      // Become a Service Provider (Automatic eligibility — no manual admin approval)
       item {
+        val attachments by com.example.data.media.WorkvayaMediaManager.attachments.collectAsState()
+        val hasPhoto = remember(attachments, activeUser.id) {
+          com.example.data.media.WorkvayaMediaManager.hasUploadedProfilePhoto(activeUser.id)
+        }
+        val missing = activeUser.missingWorkerRequirements(hasPhoto)
         WorkvayaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
               Icon(Icons.Filled.Storefront, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
               Column(modifier = Modifier.weight(1f)) {
-                Text("Become a Service Provider", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("Offer Local Services", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(
-                  when (activeUser.partnerApplicationStatus) {
-                    VerificationStatus.PENDING -> "Your partner application is pending approval."
-                    VerificationStatus.VERIFIED -> "Your partner account is approved."
-                    VerificationStatus.REJECTED -> "Please update your details and re-apply."
-                    VerificationStatus.NOT_STARTED -> "Offer local services and manage bookings after approval."
+                  if (missing.isEmpty()) {
+                    "Your profile meets all worker requirements. Switch to Worker mode anytime."
+                  } else {
+                    "Complete: ${missing.joinToString(", ")} to activate worker mode automatically."
                   },
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
               }
             }
-            if (activeUser.partnerApplicationStatus == VerificationStatus.NOT_STARTED || activeUser.partnerApplicationStatus == VerificationStatus.REJECTED) {
-              OutlinedButton(
-                onClick = { showPartnerApp = true },
-                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("apply_partner_button"),
-                shape = RoundedCornerShape(12.dp)
-              ) {
-                Text("Apply to Become a Provider")
-              }
-            } else {
-              StatusPill(activeUser.partnerApplicationStatus.label)
+            OutlinedButton(
+              onClick = { showPartnerApp = true },
+              modifier = Modifier.fillMaxWidth().height(48.dp).testTag("apply_partner_button"),
+              shape = RoundedCornerShape(12.dp)
+            ) {
+              Text(if (missing.isEmpty()) "Activate Worker Mode" else "Complete Worker Setup")
             }
           }
         }
@@ -276,6 +290,20 @@ fun ProfileScreen(
       item {
         WorkvayaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
           Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            if (digitalIdAvailable) {
+              ProfileMenuRow(Icons.Filled.Badge, "View Digital ID", "${activeUser.workVayaId} • Scannable QR & badges", Modifier.testTag("customer_digital_id_row")) {
+                showDigitalId = true
+              }
+            }
+            ProfileMenuRow(
+              Icons.Filled.PhoneAndroid,
+              "Mobile & Contact Privacy",
+              if (contactPrivacy.phone.isNotBlank()) "${formatIndianPhoneDisplay(contactPrivacy.phone)} • Booking ${if (contactPrivacy.bookingContactConsent) "ON" else "OFF"}" else "Add +91 mobile number & contact consent",
+              Modifier.testTag("customer_mobile_contact_row")
+            ) {
+              showMobileContact = true
+            }
+            com.example.ui.common.DirectPaymentHistory()
             ProfileMenuRow(Icons.Filled.LocationOn, "Location", if (activeUser.location.isSet) activeUser.location.shortLabel() else "Select your location") {
               showLocationDialog = true
             }
@@ -310,6 +338,13 @@ fun ProfileScreen(
         }
       }
     }
+  }
+  if (showMobileContact) {
+    MobileContactDialog(
+      user = activeUser,
+      isWorkerCapable = activeUser.roles.any { it.name == "WORKER_PROVIDER" },
+      onDismiss = { showMobileContact = false }
+    )
   }
 }
 

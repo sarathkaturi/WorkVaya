@@ -62,8 +62,10 @@ fun WorkvayaMediaPicker(
   allowMultiple: Boolean = purpose.allowMultipleDefault && maxPhotos > 1,
   showPrivacyBadge: Boolean = true,
   aiAnalysisSeparateNotice: Boolean = false,
+  onProcessingChanged: (Boolean) -> Unit = {},
   onAttachmentsChanged: (List<MediaAttachment>) -> Unit = {}
 ) {
+  if (!WorkvayaMediaManager.MEDIA_ENABLED || purpose != MediaPurpose.PROFILE_AVATAR) return
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val allAttachments by WorkvayaMediaManager.attachments.collectAsState()
@@ -85,6 +87,7 @@ fun WorkvayaMediaPicker(
   var editingReplaceId by remember { mutableStateOf<String?>(null) }
   var cameraError by remember { mutableStateOf<String?>(null) }
   var isProcessing by remember { mutableStateOf(false) }
+  LaunchedEffect(isProcessing) { onProcessingChanged(isProcessing) }
 
   val takePictureLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.TakePicture()
@@ -218,7 +221,9 @@ fun WorkvayaMediaPicker(
           )
           res.onSuccess { saved ->
             cameraError = null
-            WorkvayaMediaManager.uploadAttachment(saved.id)
+            WorkvayaMediaManager.uploadAttachment(saved.id).onFailure { err ->
+              cameraError = err.message ?: "Photo saved locally, but upload failed."
+            }
           }.onFailure { err ->
             cameraError = err.message ?: "Could not process selected photo."
           }
@@ -293,7 +298,7 @@ fun WorkvayaMediaPicker(
               modifier = Modifier.size(12.dp)
             )
             Text(
-              text = privacy.label,
+              text = if (entityRef.startsWith("need-")) "Nearby workers while open" else privacy.label,
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.SemiBold,
               color = if (isRestricted) WorkvayaPurple else WorkvayaBurgundy
@@ -318,9 +323,20 @@ fun WorkvayaMediaPicker(
               onRetry = {
                 scope.launch { WorkvayaMediaManager.retryUpload(item.id) }
               },
+              onToggleVisibility = if (item.purpose == MediaPurpose.PORTFOLIO_ITEM || item.purpose == MediaPurpose.WORK_COMPLETION) {
+                {
+                  scope.launch {
+                    val makePublic = item.visibility != MediaVisibility.PUBLIC_PROFILE
+                    WorkvayaMediaManager.updateAttachmentVisibility(item.id, ownerUserId, makePublic)
+                      .onFailure { cameraError = it.message }
+                  }
+                }
+              } else null,
               onRemove = {
-                val delRes = WorkvayaMediaManager.deleteAttachment(item.id, ownerUserId, isPlatformStaff = false)
-                delRes.onFailure { cameraError = it.message }
+                scope.launch {
+                  WorkvayaMediaManager.deleteAttachmentRemote(item.id, ownerUserId, isPlatformStaff = false)
+                    .onFailure { cameraError = it.message }
+                }
               }
             )
           }
@@ -417,6 +433,7 @@ private fun MediaThumbnailCard(
   onEdit: () -> Unit,
   onReplaceCamera: () -> Unit,
   onRetry: () -> Unit,
+  onToggleVisibility: (() -> Unit)? = null,
   onRemove: () -> Unit
 ) {
   Surface(
@@ -469,6 +486,16 @@ private fun MediaThumbnailCard(
         if (item.uploadState == MediaUploadState.FAILED_RETRYABLE) {
           IconButton(onClick = onRetry, modifier = Modifier.size(48.dp)) {
             Icon(Icons.Filled.CloudUpload, contentDescription = "Retry upload", modifier = Modifier.size(18.dp), tint = WorkvayaRed)
+          }
+        } else if (onToggleVisibility != null) {
+          val isPublic = item.visibility == MediaVisibility.PUBLIC_PROFILE
+          IconButton(onClick = onToggleVisibility, modifier = Modifier.size(48.dp)) {
+            Icon(
+              imageVector = if (isPublic) Icons.Filled.Public else Icons.Filled.Lock,
+              contentDescription = if (isPublic) "Public on profile" else "Private only",
+              modifier = Modifier.size(18.dp),
+              tint = if (isPublic) WorkvayaBurgundy else MaterialTheme.colorScheme.onSurfaceVariant
+            )
           }
         } else {
           IconButton(onClick = onReplaceCamera, modifier = Modifier.size(48.dp)) {

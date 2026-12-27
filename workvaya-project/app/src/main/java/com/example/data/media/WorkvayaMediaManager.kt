@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.example.data.remote.BackendConnectionState
+import com.example.data.remote.MarketplaceRemote
+import com.example.data.remote.UpdateProfilePhotoRequestDto
 import com.example.data.remote.WorkvayaApiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -38,6 +40,9 @@ import kotlin.math.min
  */
 object WorkvayaMediaManager {
 
+  // Restored for V1 with Supabase S3-compatible storage.
+  const val MEDIA_ENABLED = true
+
   private const val ROOT_DIR_NAME = "workvaya_media"
   private const val CAMERA_CACHE_DIR = "camera_captures"
   private const val METADATA_FILE = "media_metadata.json"
@@ -49,6 +54,58 @@ object WorkvayaMediaManager {
 
   private val _profilePhotos = MutableStateFlow<Map<String, String>>(emptyMap())
   val profilePhotos: StateFlow<Map<String, String>> = _profilePhotos.asStateFlow()
+
+  private val _remoteProfilePhotoUrls = MutableStateFlow<Map<String, String>>(emptyMap())
+  val remoteProfilePhotoUrls: StateFlow<Map<String, String>> = _remoteProfilePhotoUrls.asStateFlow()
+
+  private val remotePhotoExpiryEpochSec = mutableMapOf<String, Long>()
+  var onAvatarUploaded: (() -> Unit)? = null
+
+  private fun canonicalAccountKey(userId: String): String {
+    val fbUid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+    if (!fbUid.isNullOrBlank()) return "fb:$fbUid"
+    return userId
+  }
+
+  private fun isLegacySharedId(id: String): Boolean {
+    return id.isBlank() || id == "default" || id == "demo" || Regex("^u_\\d{1,3}$").matches(id)
+  }
+
+  fun clearSessionAvatarState() {
+    _remoteProfilePhotoUrls.value = emptyMap()
+    remotePhotoExpiryEpochSec.clear()
+  }
+
+  fun resolveProfilePhotoPath(userId: String, isCurrentAccount: Boolean = true): String? {
+    if (!isCurrentAccount) return null
+    val fbUid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+    val path = if (!fbUid.isNullOrBlank()) {
+      _profilePhotos.value["fb:$fbUid"]
+    } else if (!isLegacySharedId(userId)) {
+      _profilePhotos.value[userId]
+    } else {
+      null
+    }
+    return path?.takeIf { File(it).exists() }
+  }
+
+  fun resolveRemoteProfilePhotoUrl(userId: String, isCurrentAccount: Boolean = true): String? {
+    if (!isCurrentAccount) return null
+    val fbUid = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid }.getOrNull()
+    val key = if (!fbUid.isNullOrBlank()) "fb:$fbUid" else userId
+    if (isLegacySharedId(key)) return null
+    val nowSec = System.currentTimeMillis() / 1000L
+    val exp = remotePhotoExpiryEpochSec[key] ?: 0L
+    if (exp in 1..nowSec) return null
+    return _remoteProfilePhotoUrls.value[key]
+  }
+
+  fun latestProfileAvatarAttachment(userId: String): MediaAttachment? {
+    val canonical = canonicalAccountKey(userId)
+    return _attachments.value.firstOrNull {
+      it.purpose == MediaPurpose.PROFILE_AVATAR && (it.ownerUserId == userId || it.ownerUserId == canonical)
+    }
+  }
 
   fun init(context: Context) {
     if (appContext != null) return
@@ -68,7 +125,46 @@ object WorkvayaMediaManager {
     return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
   }
 
-  fun getProfilePhotoPath(userId: String): String? = _profilePhotos.value[userId]?.takeIf { File(it).exists() }
+  fun getProfilePhotoPath(userId: String): String? = resolveProfilePhotoPath(userId)
+
+  fun hasUploadedProfilePhoto(userId: String): Boolean {
+    val canonical = canonicalAccountKey(userId)
+    return _attachments.value.any {
+      (it.ownerUserId == userId || it.ownerUserId == canonical) &&
+        it.purpose == MediaPurpose.PROFILE_AVATAR &&
+        it.visibility == MediaVisibility.PUBLIC_PROFILE &&
+        it.uploadState == MediaUploadState.UPLOADED &&
+        !it.remoteMediaId.isNullOrBlank()
+    } || resolveRemoteProfilePhotoUrl(userId) != null
+  }
+
+  fun hasPublicProfilePhoto(userId: String): Boolean {
+    return hasUploadedProfilePhoto(userId)
+  }
+
+  suspend fun restoreRemoteProfilePhoto(userId: String): Result<String?> = withContext(Dispatchers.IO) {
+    runCatching {
+      val expectedUid = MarketplaceRemote.uid()
+      if (expectedUid == null || WorkvayaApiClient.configuredBaseUrl.isBlank()) {
+        return@runCatching resolveRemoteProfilePhotoUrl(userId)
+      }
+      val existingUrl = resolveRemoteProfilePhotoUrl(userId)
+      if (!existingUrl.isNullOrBlank()) return@runCatching existingUrl
+
+      val api = MarketplaceRemote.service()
+      val listResp = api.listMedia(purpose = MediaPurpose.PROFILE_AVATAR.apiName)
+      if (!listResp.isSuccessful || MarketplaceRemote.uid() != expectedUid) return@runCatching null
+      val latest = listResp.body().orEmpty().firstOrNull() ?: return@runCatching null
+      val signedResp = api.getSignedMediaUrl(latest.id)
+      if (!signedResp.isSuccessful || MarketplaceRemote.uid() != expectedUid) return@runCatching null
+      val signed = signedResp.body() ?: return@runCatching null
+
+      val canonical = "fb:$expectedUid"
+      remotePhotoExpiryEpochSec[canonical] = signed.expiresAtEpochSec
+      _remoteProfilePhotoUrls.value = _remoteProfilePhotoUrls.value + (canonical to signed.url)
+      signed.url
+    }
+  }
 
   fun attachmentsForEntity(entityRef: String, purpose: MediaPurpose? = null): List<MediaAttachment> {
     return _attachments.value.filter {
@@ -90,7 +186,7 @@ object WorkvayaMediaManager {
     categoryId: String? = null,
     rotationDegrees: Int = 0,
     cropSquare: Boolean = (purpose == MediaPurpose.PROFILE_AVATAR),
-    maxDimensionPx: Int = if (purpose == MediaPurpose.PROFILE_AVATAR) 960 else 1600,
+    maxDimensionPx: Int = if (purpose == MediaPurpose.PROFILE_AVATAR) 720 else 1280,
     aiAnalysisRequested: Boolean = false
   ): Result<MediaAttachment> = withContext(Dispatchers.IO) {
     runCatching {
@@ -119,10 +215,9 @@ object WorkvayaMediaManager {
         cropSquare = cropSquare
       )
 
-      val optimizedBytes = ByteArrayOutputStream().use { out ->
-        transformed.compress(Bitmap.CompressFormat.JPEG, if (purpose == MediaPurpose.PROFILE_AVATAR) 86 else 82, out)
-        out.toByteArray()
-      }
+      val targetMaxBytes = if (purpose == MediaPurpose.PROFILE_AVATAR) 150 * 1024 else 300 * 1024
+      val initialQuality = if (purpose == MediaPurpose.PROFILE_AVATAR) 84 else 80
+      val optimizedBytes = compressToTargetBytes(transformed, initialQuality, targetMaxBytes)
 
       val sha256 = MediaValidationRules.sha256Hex(optimizedBytes)
 
@@ -184,13 +279,18 @@ object WorkvayaMediaManager {
       )
 
       if (purpose == MediaPurpose.PROFILE_AVATAR) {
-        // Replace existing avatar for this user cleanly
-        val oldAvatars = _attachments.value.filter { it.ownerUserId == ownerUserId && it.purpose == MediaPurpose.PROFILE_AVATAR }
-        oldAvatars.forEach { deleteLocalFiles(it) }
-        _attachments.value = listOf(attachment) + _attachments.value.filterNot {
-          it.ownerUserId == ownerUserId && it.purpose == MediaPurpose.PROFILE_AVATAR
+        val canonical = canonicalAccountKey(ownerUserId)
+        val stalePendingAvatars = _attachments.value.filter {
+          (it.ownerUserId == ownerUserId || it.ownerUserId == canonical) &&
+            it.purpose == MediaPurpose.PROFILE_AVATAR &&
+            it.uploadState != MediaUploadState.UPLOADED
         }
-        _profilePhotos.value = _profilePhotos.value + (ownerUserId to outFile.absolutePath)
+        stalePendingAvatars.forEach { deleteLocalFiles(it) }
+        _attachments.value = listOf(attachment) + _attachments.value.filterNot {
+          (it.ownerUserId == ownerUserId || it.ownerUserId == canonical) &&
+            it.purpose == MediaPurpose.PROFILE_AVATAR &&
+            it.uploadState != MediaUploadState.UPLOADED
+        }
       } else {
         _attachments.value = listOf(attachment) + _attachments.value
       }
@@ -231,7 +331,14 @@ object WorkvayaMediaManager {
     runCatching {
       val file = File(current.localPath)
       if (!file.exists()) throw IllegalStateException("Local image file is missing.")
-      val api = WorkvayaApiClient.buildService(baseUrl)
+      val expectedUid = if (overrideBaseUrl == null) MarketplaceRemote.uid() else null
+      val api = if (overrideBaseUrl != null) {
+        WorkvayaApiClient.buildService(baseUrl)
+      } else if (MarketplaceRemote.uid() != null) {
+        MarketplaceRemote.service()
+      } else {
+        WorkvayaApiClient.buildService(baseUrl)
+      }
       val reqFile = file.asRequestBody(current.mimeType.toMediaTypeOrNull())
       val filePart = MultipartBody.Part.createFormData("file", current.fileName, reqFile)
       val textType = "text/plain".toMediaTypeOrNull()
@@ -249,10 +356,21 @@ object WorkvayaMediaManager {
       )
 
       if (!resp.isSuccessful || resp.body() == null) {
-        throw IllegalStateException("Server rejected upload (HTTP ${resp.code()}).")
+        val msg = when (resp.code()) {
+          404 -> "Profile photo upload is temporarily unavailable. Your photo is saved privately—please tap Retry later."
+          503 -> "Cloud media storage is temporarily unavailable (HTTP 503)."
+          else -> "Server rejected upload (HTTP ${resp.code()})."
+        }
+        throw IllegalStateException(msg)
       }
 
       val remote = resp.body()!!
+      if (expectedUid != null && MarketplaceRemote.uid() != expectedUid) {
+        throw IllegalStateException("Account changed during upload.")
+      }
+      if (current.purpose == MediaPurpose.PROFILE_AVATAR) {
+        MarketplaceRemote.checked(api.updateProfilePhoto(UpdateProfilePhotoRequestDto(mediaId = remote.id)))
+      }
       val updated = updateAttachment(mediaId) {
         it.copy(
           remoteMediaId = remote.id,
@@ -261,7 +379,24 @@ object WorkvayaMediaManager {
           errorMessage = null
         )
       }!!
+      if (current.purpose == MediaPurpose.PROFILE_AVATAR) {
+        val canonical = canonicalAccountKey(current.ownerUserId)
+        val oldAvatars = _attachments.value.filter {
+          it.id != updated.id &&
+            (it.ownerUserId == current.ownerUserId || it.ownerUserId == canonical) &&
+            it.purpose == MediaPurpose.PROFILE_AVATAR
+        }
+        oldAvatars.forEach { deleteLocalFiles(it) }
+        _attachments.value = _attachments.value.filterNot { old -> oldAvatars.any { it.id == old.id } }
+        _profilePhotos.value = _profilePhotos.value +
+          (current.ownerUserId to updated.localPath) +
+          (canonical to updated.localPath)
+      }
       appContext?.let { persistMetadataToDisk(it) }
+      if (current.purpose == MediaPurpose.PROFILE_AVATAR && overrideBaseUrl == null) {
+        restoreRemoteProfilePhoto(current.ownerUserId)
+        onAvatarUploaded?.invoke()
+      }
       updated
     }.onFailure { err ->
       val reason = if (WorkvayaApiClient.connectionState.value == BackendConnectionState.UNREACHABLE) {
@@ -282,11 +417,81 @@ object WorkvayaMediaManager {
 
   suspend fun retryUpload(mediaId: String): Result<MediaAttachment> = uploadAttachment(mediaId)
 
+  suspend fun deleteAttachmentRemote(
+    mediaId: String,
+    requesterUserId: String,
+    isPlatformStaff: Boolean = false
+  ): Result<Unit> = withContext(Dispatchers.IO) {
+    val item = _attachments.value.firstOrNull { it.id == mediaId }
+      ?: return@withContext Result.failure(IllegalArgumentException("Media item not found."))
+    if (item.ownerUserId != requesterUserId && !isPlatformStaff) {
+      return@withContext Result.failure(SecurityException("You do not have permission to delete this photograph."))
+    }
+    if (item.isLockedForRetention && !isPlatformStaff) {
+      return@withContext Result.failure(IllegalStateException("Submitted evidence is retained under platform dispute policy."))
+    }
+    val remoteId = item.remoteMediaId
+    if (!remoteId.isNullOrBlank()) {
+      val delResp = runCatching { MarketplaceRemote.service().deleteMedia(remoteId) }.getOrNull()
+      if (delResp == null) return@withContext Result.failure(IllegalStateException("Could not confirm deletion. Please retry."))
+      if (!delResp.isSuccessful && delResp.code() != 404) {
+        return@withContext Result.failure(IllegalStateException("Failed to delete remote photo (HTTP ${delResp.code()})."))
+      }
+    }
+    deleteAttachment(mediaId, requesterUserId, isPlatformStaff)
+  }
+
+  suspend fun updateAttachmentVisibility(
+    mediaId: String,
+    requesterUserId: String,
+    isPublic: Boolean
+  ): Result<MediaAttachment> = withContext(Dispatchers.IO) {
+    val item = _attachments.value.firstOrNull { it.id == mediaId }
+      ?: return@withContext Result.failure(IllegalArgumentException("Media item not found."))
+    if (item.ownerUserId != requesterUserId) {
+      return@withContext Result.failure(SecurityException("Only the owner may change photo visibility."))
+    }
+    if (
+      item.purpose == MediaPurpose.VERIFICATION_DOC ||
+      item.purpose == MediaPurpose.HEALTHCARE_PRIVATE ||
+      item.visibility == MediaVisibility.RESTRICTED_DOCUMENT ||
+      item.visibility == MediaVisibility.RESTRICTED_HEALTHCARE
+    ) {
+      return@withContext Result.failure(SecurityException("Private verification and healthcare documents can never be made public."))
+    }
+    val nextVisibility = if (isPublic) MediaVisibility.PUBLIC_PROFILE else MediaVisibility.PRIVATE_EVIDENCE
+    val remoteId = item.remoteMediaId
+    if (remoteId.isNullOrBlank() || MarketplaceRemote.uid() == null || WorkvayaApiClient.configuredBaseUrl.isBlank()) {
+      return@withContext Result.failure(IllegalStateException("Sign in and finish uploading before changing visibility."))
+    } else {
+      val resp = runCatching {
+        MarketplaceRemote.service().updateMediaVisibility(remoteId, mapOf("isPublic" to isPublic))
+      }.getOrElse {
+        return@withContext Result.failure(it)
+      }
+      if (!resp.isSuccessful) {
+        return@withContext Result.failure(IllegalStateException("Could not update visibility (HTTP ${resp.code()})."))
+      }
+    }
+    val updated = updateAttachment(mediaId) { it.copy(visibility = nextVisibility) }
+      ?: return@withContext Result.failure(IllegalStateException("Media item disappeared."))
+    appContext?.let { persistMetadataToDisk(it) }
+    Result.success(updated)
+  }
+
   fun removeProfilePhoto(userId: String) {
-    val existing = _attachments.value.filter { it.ownerUserId == userId && it.purpose == MediaPurpose.PROFILE_AVATAR }
+    val canonical = canonicalAccountKey(userId)
+    val existing = _attachments.value.filter {
+      (it.ownerUserId == userId || it.ownerUserId == canonical) && it.purpose == MediaPurpose.PROFILE_AVATAR
+    }
     existing.forEach { deleteLocalFiles(it) }
-    _attachments.value = _attachments.value.filterNot { it.ownerUserId == userId && it.purpose == MediaPurpose.PROFILE_AVATAR }
-    _profilePhotos.value = _profilePhotos.value - userId
+    _attachments.value = _attachments.value.filterNot {
+      (it.ownerUserId == userId || it.ownerUserId == canonical) && it.purpose == MediaPurpose.PROFILE_AVATAR
+    }
+    _profilePhotos.value = _profilePhotos.value - userId - canonical
+    _remoteProfilePhotoUrls.value = _remoteProfilePhotoUrls.value - userId - canonical
+    remotePhotoExpiryEpochSec.remove(userId)
+    remotePhotoExpiryEpochSec.remove(canonical)
     appContext?.let { persistMetadataToDisk(it) }
   }
 
@@ -367,6 +572,20 @@ object WorkvayaMediaManager {
     val cropped = Bitmap.createBitmap(rotated, x, y, side, side)
     if (rotated !== source && rotated !== cropped) rotated.recycle()
     return cropped
+  }
+
+  private fun compressToTargetBytes(bitmap: Bitmap, startQuality: Int, maxBytes: Int): ByteArray {
+    var quality = startQuality
+    var bytes: ByteArray
+    do {
+      bytes = ByteArrayOutputStream().use { out ->
+        bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        out.toByteArray()
+      }
+      if (bytes.size <= maxBytes || quality <= 45) break
+      quality -= 10
+    } while (true)
+    return bytes
   }
 
   private fun createThumbnailBitmap(source: Bitmap, maxDim: Int): Bitmap {
@@ -482,7 +701,12 @@ object WorkvayaMediaManager {
           createdAtMs = o.optLong("createdAtMs", 0L)
         )
         loaded.add(item)
-        if (purpose == MediaPurpose.PROFILE_AVATAR) {
+        if (
+          purpose == MediaPurpose.PROFILE_AVATAR &&
+          uploadState == MediaUploadState.UPLOADED &&
+          !item.remoteMediaId.isNullOrBlank() &&
+          !isLegacySharedId(item.ownerUserId)
+        ) {
           avatars[item.ownerUserId] = localPath
         }
       }

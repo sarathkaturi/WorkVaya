@@ -44,7 +44,7 @@ fun RoleSwitcherButton(
   modifier: Modifier = Modifier
 ) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
+  val activeWorkspace by authViewModel.activeWorkspace.collectAsState()
   var showSheet by remember { mutableStateOf(false) }
   var pendingActivationMode by remember { mutableStateOf<WorkspaceMode?>(null) }
 
@@ -63,13 +63,13 @@ fun RoleSwitcherButton(
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
       Icon(
-        imageVector = user.activeWorkspace.icon(),
+        imageVector = activeWorkspace.icon(),
         contentDescription = "Active role",
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(14.dp)
       )
       Text(
-        text = user.activeWorkspace.shortLabel,
+        text = activeWorkspace.shortLabel,
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -88,22 +88,14 @@ fun RoleSwitcherButton(
   if (showSheet) {
     RoleSwitcherDialog(
       user = user,
+      activeWorkspace = activeWorkspace,
       onDismiss = { showSheet = false },
       onSelectRole = { selected ->
         showSheet = false
         if (user.authorizedWorkspaces.contains(selected.key)) {
           val ok = authViewModel.switchWorkspace(selected)
-          if (ok && Firebase.auth.currentUser != null) {
-            scope.launch {
-              val nextRole = if ((selected == WorkspaceMode.WORKER_PROVIDER || selected == WorkspaceMode.BOTH) && authViewModel.currentUser.value?.roles?.contains(UserRole.PARTNER) == true) {
-                "PARTNER"
-              } else "CUSTOMER"
-              WorkvayaFirestoreRepository(context).updateWorkspaceSelection(
-                activeRole = nextRole,
-                activeWorkspace = selected.key,
-                authorizedWorkspaces = authViewModel.currentUser.value?.authorizedWorkspaces ?: listOf("CUSTOMER")
-              )
-            }
+          if (ok) {
+            authViewModel.persistWorkspaceSelection(context)
           }
         } else {
           pendingActivationMode = selected
@@ -125,19 +117,7 @@ fun RoleSwitcherButton(
           experience = experience
         )
         pendingActivationMode = null
-        if (Firebase.auth.currentUser != null) {
-          val latest = authViewModel.currentUser.value
-          if (latest != null) {
-            scope.launch {
-              val safeRole = if (latest.activeRole == UserRole.PARTNER) "PARTNER" else "CUSTOMER"
-              WorkvayaFirestoreRepository(context).updateWorkspaceSelection(
-                activeRole = safeRole,
-                activeWorkspace = latest.activeWorkspace.key,
-                authorizedWorkspaces = latest.authorizedWorkspaces
-              )
-            }
-          }
-        }
+        authViewModel.persistWorkspaceSelection(context)
       }
     )
   }
@@ -146,6 +126,7 @@ fun RoleSwitcherButton(
 @Composable
 private fun RoleSwitcherDialog(
   user: User,
+  activeWorkspace: WorkspaceMode,
   onDismiss: () -> Unit,
   onSelectRole: (WorkspaceMode) -> Unit
 ) {
@@ -180,7 +161,7 @@ private fun RoleSwitcherDialog(
         }
 
         WorkspaceMode.entries.forEach { mode ->
-          val isActive = user.activeWorkspace == mode
+          val isActive = activeWorkspace == mode
           val isActivated = user.authorizedWorkspaces.contains(mode.key)
           Surface(
             shape = RoundedCornerShape(14.dp),

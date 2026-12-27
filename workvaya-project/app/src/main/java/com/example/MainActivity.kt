@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     WorkvayaMediaManager.init(applicationContext)
+    com.example.data.repository.WorkvayaRepository.initWorkspaceStorage(applicationContext)
     WorkvayaApiClient.configureBaseUrl(BuildConfig.WORKVAYA_API_BASE_URL)
     enableEdgeToEdge()
     setContent {
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
         val credentialManager = remember(context) { CredentialManager.create(context) }
         val authViewModel: AuthViewModel = viewModel()
         val currentUser by authViewModel.currentUser.collectAsState()
+        val activeWorkspace by authViewModel.activeWorkspace.collectAsState()
         var firebaseUser by remember { mutableStateOf(Firebase.auth.currentUser) }
         var hadVerifiedFirebaseSession by remember { mutableStateOf(Firebase.auth.currentUser != null) }
         var isGoogleExchangeRunning by remember { mutableStateOf(false) }
@@ -343,7 +345,7 @@ class MainActivity : ComponentActivity() {
           )
         }
 
-        LaunchedEffect(currentScreen, firebaseUser?.uid, currentUser?.activeWorkspace, currentUser?.location?.publicAreaLabel()) {
+        LaunchedEffect(currentScreen, firebaseUser?.uid, activeWorkspace, currentUser?.location?.publicAreaLabel()) {
           if (currentScreen == "main" && firebaseUser != null && currentUser?.onboardingCompleted == true) {
             while (true) {
               com.example.data.repository.WorkvayaRepository.refreshMarketplace()
@@ -493,18 +495,18 @@ class MainActivity : ComponentActivity() {
             }
             // Strict role-based dashboard routing (never accessible without authenticated currentUser).
             currentUser?.activeRole == UserRole.PLATFORM_STAFF -> {
-              key(firebaseUser?.uid ?: currentUser?.id ?: "staff") {
+              key(firebaseUser?.uid ?: currentUser?.id ?: "staff", activeWorkspace) {
                 AdminMainScreen(authViewModel = authViewModel, onLogout = signOutAction)
               }
             }
-            currentUser?.activeWorkspace == WorkspaceMode.WORKER_PROVIDER ||
-              currentUser?.activeWorkspace == WorkspaceMode.BOTH -> {
-              key(firebaseUser?.uid ?: currentUser?.id ?: "provider") {
+            activeWorkspace == WorkspaceMode.WORKER_PROVIDER ||
+              activeWorkspace == WorkspaceMode.BOTH -> {
+              key(firebaseUser?.uid ?: currentUser?.id ?: "provider", activeWorkspace) {
                 ProviderMainScreen(authViewModel = authViewModel, onLogout = signOutAction)
               }
             }
             else -> {
-              key(firebaseUser?.uid ?: currentUser?.id ?: "customer") {
+              key(firebaseUser?.uid ?: currentUser?.id ?: "customer", activeWorkspace) {
                 CustomerMainScreen(authViewModel = authViewModel, onLogout = signOutAction)
               }
             }

@@ -55,9 +55,10 @@ fun ProviderEarningsScreen(viewModel: AuthViewModel) {
         Column(
           modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
+          com.example.ui.common.DirectPaymentHistory()
           Text("Earnings & Payments", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
           Text(
-            "Online payments and payouts are disabled in Beta-1.",
+            "Open payment history for direct UPI and cash receipts. The totals below cover platform payouts only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -87,7 +88,7 @@ fun ProviderEarningsScreen(viewModel: AuthViewModel) {
           EmptyStateView(
             icon = Icons.Filled.AccountBalanceWallet,
             title = "No verified payment records yet",
-            message = "No payment has been collected through WORKVAYA in this beta."
+            message = "No platform payouts. See payment history for direct receipts."
           )
         }
       } else {

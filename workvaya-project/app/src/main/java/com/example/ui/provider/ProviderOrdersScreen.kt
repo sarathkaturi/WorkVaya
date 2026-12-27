@@ -18,6 +18,7 @@ import com.example.data.media.MediaPurpose
 import com.example.data.model.BookingStatus
 import com.example.data.repository.WorkvayaRepository
 import com.example.ui.auth.AuthViewModel
+import com.example.ui.common.BookingContactActionsRow
 import com.example.ui.common.EmptyStateView
 import com.example.ui.common.StatusPill
 import com.example.ui.common.WorkvayaCard
@@ -49,7 +50,7 @@ fun ProviderOrdersScreen(viewModel: AuthViewModel) {
 
   val requirements by WorkvayaRepository.serviceRequirements.collectAsState()
   val nearbyRequirements = requirements.filter { it.customerId != activeUserId && it.status == "open" }
-  val tabs = listOf("Requests", "Active", "Completed", "Service Needs")
+  val tabs = listOf("Direct Requests", "Active", "Completed", "Nearby Requests")
 
   Box(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -81,7 +82,7 @@ fun ProviderOrdersScreen(viewModel: AuthViewModel) {
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        items(tabs.size) { idx ->
+        items(listOf(0,3,1,2)) { idx ->
           FilterChip(
             selected = tab == idx,
             onClick = { tab = idx },
@@ -100,9 +101,7 @@ fun ProviderOrdersScreen(viewModel: AuthViewModel) {
                 Text(req.serviceRequired, style = MaterialTheme.typography.titleMedium)
                 Text("₹${req.expectedBudget} · ${req.preferredDate} ${req.preferredTime}")
                 Text(req.location)
-                Button(enabled = req.responses.none { it.providerId == activeUserId }, onClick = { WorkvayaRepository.respondToRequirement(req.id) }) {
-                  Text(if (req.responses.any { it.providerId == activeUserId }) "Responded" else "I'm interested")
-                }
+                com.example.ui.common.WorkerOffer(req,activeUserId)
               }
             }
           }
@@ -129,9 +128,11 @@ fun ProviderOrdersScreen(viewModel: AuthViewModel) {
                   Text(booking.serviceTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                   StatusPill(booking.status.label)
                 }
+                com.example.ui.common.WorkVayaDirectPay(booking.id, booking.status.name)
                 Text("Customer: ${booking.customerName}", style = MaterialTheme.typography.bodySmall)
                 Text("Address: ${booking.address}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("₹${String.format("%.0f", booking.amount)} • ${booking.date} at ${booking.time}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                BookingContactActionsRow(booking = booking, isWorkerView = true)
 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   when (booking.status) {
@@ -170,36 +171,6 @@ fun ProviderOrdersScreen(viewModel: AuthViewModel) {
                     }
                     else -> Unit
                   }
-                  OutlinedButton(
-                    onClick = { expandedEvidenceId = if (isExpanded) null else booking.id },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
-                  ) {
-                    Text(if (isExpanded) "Hide Photos" else "Photos")
-                  }
-                }
-
-                if (isExpanded) {
-                  val isDelivery = booking.serviceTitle.contains("delivery", ignoreCase = true) ||
-                    booking.serviceTitle.contains("parcel", ignoreCase = true)
-                  WorkvayaMediaPicker(
-                    ownerUserId = activeUserId,
-                    entityRef = "order_before:${booking.id}",
-                    purpose = if (isDelivery) MediaPurpose.DELIVERY_PICKUP else MediaPurpose.SERVICE_BEFORE,
-                    title = if (isDelivery) "Parcel Pickup Proof" else "Before Work Photos",
-                    subtitle = "Stored privately for order participants only.",
-                    maxPhotos = 4,
-                    allowMultiple = true
-                  )
-                  WorkvayaMediaPicker(
-                    ownerUserId = activeUserId,
-                    entityRef = "order_after:${booking.id}",
-                    purpose = if (isDelivery) MediaPurpose.DELIVERY_DROPOFF else MediaPurpose.WORK_COMPLETION,
-                    title = if (isDelivery) "Delivery Drop-off Proof" else "After Work Photos",
-                    subtitle = "Upload completion proof for this job.",
-                    maxPhotos = 4,
-                    allowMultiple = true
-                  )
                 }
               }
             }

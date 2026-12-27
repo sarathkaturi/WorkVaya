@@ -205,10 +205,43 @@ data class User(
   val activeWorkspace: WorkspaceMode = WorkspaceMode.CUSTOMER,
   val staffProfile: String = "", // e.g., Super Admin, Operations, Finance, Support, Moderation
   val profilePhotoUri: String? = null,
-  val serviceAreas: List<ServiceArea> = emptyList()
+  val serviceAreas: List<ServiceArea> = emptyList(),
+  val joinedAt: String = "",
+  val publicVerifyToken: String = "",
+  val publicVerifyUrl: String = "",
+  val publicVerifyRevoked: Boolean = false,
+  val customerPublicOptIn: Boolean = false
 ) {
   val isVerified: Boolean
-    get() = phoneVerified && (idVerificationStatus == VerificationStatus.VERIFIED || emailVerified)
+    get() = idVerificationStatus == VerificationStatus.VERIFIED
+
+  fun isIdentityVerified(): Boolean = idVerificationStatus == VerificationStatus.VERIFIED
+
+  fun isAccountActive(): Boolean = emailVerified && !isSuspended
+
+  fun isProfileCompleted(hasProfilePhoto: Boolean = !profilePhotoUri.isNullOrBlank()): Boolean {
+    val hasName = name.trim().length >= 2
+    val hasLocation = location.isConfirmed && location.state.isNotBlank() && location.cityOrVillage.isNotBlank()
+    val isWorker = activeWorkspace == WorkspaceMode.WORKER_PROVIDER ||
+      activeWorkspace == WorkspaceMode.BOTH ||
+      roles.contains(UserRole.PARTNER)
+    return if (!isWorker) {
+      emailVerified && hasName && hasLocation
+    } else {
+      emailVerified && hasName && hasProfilePhoto && hasLocation && skills.isNotEmpty()
+    }
+  }
+
+  fun missingWorkerRequirements(hasProfilePhoto: Boolean = !profilePhotoUri.isNullOrBlank()): List<String> = buildList {
+    if (!emailVerified) add("Verified email")
+    if (name.trim().length < 2) add("Full name")
+    if (!hasProfilePhoto) add("Public profile photograph")
+    if (!location.isConfirmed || location.publicAreaLabel().isBlank()) add("Service location")
+    if (skills.isEmpty()) add("At least one skill")
+  }
+
+  fun isWorkerEligible(hasProfilePhoto: Boolean = !profilePhotoUri.isNullOrBlank()): Boolean =
+    missingWorkerRequirements(hasProfilePhoto).isEmpty()
 
   val profileCompletionPercent: Int
     get() {
@@ -357,7 +390,9 @@ data class ServiceListing(
   val distanceKm: Double = 2.5,
   val estimatedDuration: String = "60-90 mins",
   val isApproved: Boolean = true,
-  val photoPaths: List<String> = emptyList()
+  val photoPaths: List<String> = emptyList(),
+  val availability: String = "UNKNOWN",
+  val avatarUrl: String? = null
 )
 
 enum class BookingStatus(val label: String) {
@@ -556,8 +591,16 @@ data class ServiceRequirement(
   val additionalDetails: String,
   val status: String = "open",
   val createdAt: String,
-  val responses: List<RequirementResponder> = emptyList()
+  val responses: List<RequirementResponder> = emptyList(),
+  val category: String = "OTHER",
+  val radiusKm: Int = 25,
+  val photoIds: List<String> = emptyList(),
+  val selectedWorker: String? = null
 )
 
-data class RequirementResponder(val providerId: String, val providerName: String)
+data class RequirementResponder(
+  val providerId:String, val providerName:String, val quoteId:String = "",
+  val offeredPrice:Double = 0.0, val duration:String = "", val message:String = "",
+  val availableDate:String = "", val availableTime:String = ""
+)
 

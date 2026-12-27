@@ -36,14 +36,17 @@ fun ProviderProfileScreen(
   onLogout: () -> Unit
 ) {
   val user by viewModel.currentUser.collectAsState()
+  val digitalIdAvailable by viewModel.isDigitalIdAvailable.collectAsState()
   val activeUser = user ?: return
 
   var showDigitalId by remember { mutableStateOf(false) }
   var showServiceArea by remember { mutableStateOf(false) }
   var showAddSkill by remember { mutableStateOf(false) }
   var showAddCert by remember { mutableStateOf(false) }
+  var showMobileContact by remember { mutableStateOf(false) }
+  val contactPrivacy by WorkvayaRepository.contactPrivacy.collectAsState()
 
-  if (showDigitalId) DigitalIdDialog(user = activeUser, onDismiss = { showDigitalId = false })
+  if (showDigitalId && digitalIdAvailable) DigitalIdDialog(user = activeUser, onDismiss = { showDigitalId = false })
   if (showServiceArea) {
     LocationAndRadiusDialog(
       initialLocation = activeUser.location,
@@ -142,7 +145,7 @@ fun ProviderProfileScreen(
                     VerificationStatus.VERIFIED -> VerifiedBadge("Verified Partner")
                     VerificationStatus.PENDING -> StatusPill("Verification Pending")
                     VerificationStatus.REJECTED -> StatusPill("Action Needed", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-                    VerificationStatus.NOT_STARTED -> StatusPill("Not Verified")
+                    VerificationStatus.NOT_STARTED -> StatusPill("Identity: Not Verified")
                   }
                   if (activeUser.rating > 0.0) RatingBadge(rating = activeUser.rating)
                 }
@@ -150,14 +153,16 @@ fun ProviderProfileScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              OutlinedButton(
-                onClick = { showDigitalId = true },
-                modifier = Modifier.weight(1f).height(48.dp).testTag("provider_digital_id_btn"),
-                shape = RoundedCornerShape(12.dp)
-              ) {
-                Icon(Icons.Filled.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Digital ID")
+              if (digitalIdAvailable) {
+                OutlinedButton(
+                  onClick = { showDigitalId = true },
+                  modifier = Modifier.weight(1f).height(48.dp).testTag("provider_digital_id_btn"),
+                  shape = RoundedCornerShape(12.dp)
+                ) {
+                  Icon(Icons.Filled.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text("Digital ID")
+                }
               }
               OutlinedButton(
                 onClick = { showServiceArea = true },
@@ -168,6 +173,36 @@ fun ProviderProfileScreen(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Service Area")
               }
+            }
+          }
+        }
+      }
+
+      // Worker eligibility guidance
+      item {
+        val attachments by com.example.data.media.WorkvayaMediaManager.attachments.collectAsState()
+        val remoteUrls by com.example.data.media.WorkvayaMediaManager.remoteProfilePhotoUrls.collectAsState()
+        val hasPublicPhoto = remember(attachments, remoteUrls, activeUser.id) {
+          com.example.data.media.WorkvayaMediaManager.hasUploadedProfilePhoto(activeUser.id)
+        }
+        val missing = activeUser.missingWorkerRequirements(hasPublicPhoto)
+        if (missing.isNotEmpty()) {
+          Surface(
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+          ) {
+            Row(
+              modifier = Modifier.padding(14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+              Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+              Text(
+                "To activate worker services, complete: ${missing.joinToString(", ")}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onErrorContainer
+              )
             }
           }
         }
@@ -225,27 +260,25 @@ fun ProviderProfileScreen(
         }
       }
 
-      // Proofs of Recent Works
-      item {
-        WorkvayaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            WorkvayaMediaPicker(
-              ownerUserId = activeUser.id,
-              entityRef = "business_gallery:${activeUser.id}",
-              purpose = MediaPurpose.PORTFOLIO_ITEM,
-              title = "Proofs of Recent Works",
-              subtitle = "Upload genuine photographs of your completed work.",
-              maxPhotos = 6,
-              allowMultiple = true
-            )
-          }
-        }
-      }
-
       // Settings & Sign Out
       item {
         WorkvayaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
           Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            Surface(onClick = { showMobileContact = true }, color = Color.Transparent, modifier = Modifier.fillMaxWidth().testTag("provider_mobile_contact_row")) {
+              Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.weight(1f)) {
+                  Text("Mobile & Contact Privacy", style = MaterialTheme.typography.titleSmall)
+                  Text(
+                    if (contactPrivacy.phone.isNotBlank()) "${formatIndianPhoneDisplay(contactPrivacy.phone)} • Booking ${if (contactPrivacy.bookingContactConsent) "ON" else "OFF"}" else "Add +91 mobile number & contact consent",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
             Surface(onClick = onOpenSettings, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
               Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Filled.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -275,5 +308,12 @@ fun ProviderProfileScreen(
         }
       }
     }
+  }
+  if (showMobileContact) {
+    MobileContactDialog(
+      user = activeUser,
+      isWorkerCapable = true,
+      onDismiss = { showMobileContact = false }
+    )
   }
 }

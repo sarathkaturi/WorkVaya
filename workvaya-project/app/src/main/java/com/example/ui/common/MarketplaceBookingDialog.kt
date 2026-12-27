@@ -17,31 +17,46 @@ fun MarketplaceBookingDialog(service: ServiceListing, address: String, onDismiss
   var date by remember { mutableStateOf("") }
   var time by remember { mutableStateOf("") }
   var destination by remember { mutableStateOf(address) }
+  var notes by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   var error by remember { mutableStateOf("") }
   val requestId = remember(service.id) { java.util.UUID.randomUUID().toString() }
   AlertDialog(
     onDismissRequest={ if(!busy) onDismiss() },
-    title={Text("Request booking")},
+    title={Text("Confirm Booking")},
     text={
       Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(service.title,style=MaterialTheme.typography.titleMedium)
+        Text("Provider: ${service.providerName}",style=MaterialTheme.typography.bodySmall)
         Text("₹${String.format("%.2f",service.price)} · ${service.estimatedDuration}")
-        Text("Online payment is not enabled in Beta-1. No payment will be collected. The provider must accept your request.")
-        OutlinedTextField(date,{date=it},label={Text("Date (YYYY-MM-DD)")},singleLine=true,enabled=!busy)
-        OutlinedTextField(time,{time=it},label={Text("Time (HH:MM, 24-hour IST)")},singleLine=true,enabled=!busy)
-        OutlinedTextField(destination,{destination=it},label={Text("Service address")},enabled=!busy)
+        Text("No payment now. After acceptance, pay the worker directly by UPI or cash.")
+        IstDatePickerField(
+          selectedDateIso = date,
+          onDateSelected = { date = it },
+          label = "Appointment Date *",
+          enabled = !busy,
+          disableTodayWhenPastNinePm = true
+        )
+        IstAppointmentTimeField(
+          selectedDateIso = date,
+          selectedTime24 = time,
+          onTimeSelected = { time = it },
+          label = "Appointment Time (IST) *",
+          enabled = !busy
+        )
+        OutlinedTextField(destination,{destination=it},label={Text("Service address *")},enabled=!busy)
+        OutlinedTextField(notes,{notes=it.take(500)},label={Text("Instructions / notes (optional)")},enabled=!busy)
         if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
       }
     },
-    confirmButton={Button(enabled=!busy&&date.isNotBlank()&&time.isNotBlank()&&destination.isNotBlank(),onClick={
+    confirmButton={Button(enabled=!busy && IstScheduleUtils.isValidAppointmentTime(date, time) && destination.isNotBlank(),onClick={
       busy=true
       scope.launch {
-        val result=WorkvayaRepository.requestBooking(service,date.trim(),time.trim(),destination.trim(),requestId)
+        val result=WorkvayaRepository.requestBooking(service,date.trim(),time.trim(),destination.trim(),requestId,notes.trim())
         busy=false
         if(result.isSuccess) onBooked() else error=result.exceptionOrNull()?.message ?: "Booking failed. Please try again."
       }
-    }){Text(if(busy)"Submitting…" else "Send booking request")}},
+    }){Text(if(busy)"Submitting…" else "Confirm Booking")}},
     dismissButton={TextButton(enabled=!busy,onClick=onDismiss){Text("Cancel")}}
   )
 }

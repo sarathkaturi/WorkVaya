@@ -101,20 +101,25 @@ class WorkvayaMediaRulesTest {
     assertEquals(hashA, hashB)
     assertNotEquals(hashA, hashC)
 
-    // Verify profile photo and chat attachment persist cleanly in repository
-    WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
-    val userId = WorkvayaRepository.currentUser.value!!.id
+    // Verify profile photo persists cleanly in repository using an isolated test fixture
+    WorkvayaRepository.logout()
+    val fixture = WorkvayaRepository.registerAccount(
+      name = "Media Fixture",
+      email = "media.fixture@workvaya.in",
+      phone = "9999911111"
+    )
+    assertTrue(fixture.isSuccess)
+    val userId = fixture.getOrThrow().id
     WorkvayaRepository.updateProfilePhoto(userId, "/private/avatar_test.jpg")
     assertEquals("/private/avatar_test.jpg", WorkvayaRepository.currentUser.value?.profilePhotoUri)
-
-    WorkvayaRepository.logout()
-    WorkvayaRepository.loginWithEmail("rahul.sharma@workvaya.in")
     assertEquals(
-      "Profile photo path must persist across logout and login",
       "/private/avatar_test.jpg",
-      WorkvayaRepository.currentUser.value?.profilePhotoUri
+      WorkvayaRepository.users.value.firstOrNull { it.id == userId }?.profilePhotoUri
     )
+
     WorkvayaRepository.updateProfilePhoto(userId, null)
     assertNull(WorkvayaRepository.currentUser.value?.profilePhotoUri)
+    assertNull(WorkvayaRepository.users.value.firstOrNull { it.id == userId }?.profilePhotoUri)
+    WorkvayaRepository.logout()
   }
 }

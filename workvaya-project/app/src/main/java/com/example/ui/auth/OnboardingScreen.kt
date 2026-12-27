@@ -26,10 +26,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.model.*
+import com.example.ui.common.LocationDetectResult
 import com.example.ui.common.StatusPill
 import com.example.ui.common.WorkvayaCard
 import com.example.ui.common.WorkvayaGradientButton
-import com.example.ui.common.detectCurrentLocation
+import com.example.ui.common.detectCurrentLocationDetailed
 import kotlinx.coroutines.launch
 
 /**
@@ -77,20 +78,29 @@ fun OnboardingScreen(
     detectingLocation = true
     locationStatus = ""
     scope.launch {
-      val detected = detectCurrentLocation(context)
-      detectingLocation = false
-      if (detected != null) {
-        state = detected.state
-        district = detected.district
-        city = detected.cityOrVillage
-        mandal = detected.mandalOrTaluk
-        pin = detected.pinCode
-        latitude = detected.latitude
-        longitude = detected.longitude
-        locationStatus = "Location detected. Please review and continue."
-      } else {
-        locationStatus = "Unable to detect location automatically. Please select manually."
+      when (val result = detectCurrentLocationDetailed(context)) {
+        is LocationDetectResult.Success -> {
+          val detected = result.location
+          state = detected.state
+          district = detected.district
+          city = detected.cityOrVillage
+          mandal = detected.mandalOrTaluk
+          pin = detected.pinCode
+          latitude = detected.latitude
+          longitude = detected.longitude
+          locationStatus = "Location detected. Please review and continue."
+        }
+        LocationDetectResult.PermissionDenied -> {
+          locationStatus = "Location permission denied. You can choose your area manually."
+        }
+        LocationDetectResult.LocationServicesDisabled -> {
+          locationStatus = "Device location services are off. Enable GPS in settings or select your area manually."
+        }
+        is LocationDetectResult.Unavailable -> {
+          locationStatus = result.message
+        }
       }
+      detectingLocation = false
     }
   }
 
@@ -410,12 +420,12 @@ fun OnboardingScreen(
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                   Text(
-                    "I also want to apply as a Service Provider / Partner",
+                    "I also want to offer services as a Worker / Service Provider",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                   )
                   Text(
-                    "Your application will be submitted for review and approval before partner tools are enabled. You can also apply later from Profile.",
+                    "Worker mode activates automatically once your verified email, full name, profile photo, service location, and at least one skill are completed.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                   )

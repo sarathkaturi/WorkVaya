@@ -68,81 +68,18 @@ fun CustomerServicesScreen(
       onDismiss = { selectedService = null }, onBooked = { selectedService = null; toastMsg = "Booking request sent. Awaiting provider." })
   }
 
-  if (showPostRequirementDialog) {
-    var serviceRequired by remember { mutableStateOf("") }
-    var expectedBudget by remember { mutableStateOf("") }
-    var preferredDate by remember { mutableStateOf("") }
-    var preferredTime by remember { mutableStateOf("") }
-    var details by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-    val requestScope = rememberCoroutineScope()
-
-    AlertDialog(
-      onDismissRequest = { showPostRequirementDialog = false },
-      title = { Text("Post Service Requirement") },
-      text = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          OutlinedTextField(
-            value = serviceRequired,
-            onValueChange = { serviceRequired = it },
-            label = { Text("Service Required *") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-          )
-          OutlinedTextField(
-            value = expectedBudget,
-            onValueChange = { expectedBudget = it },
-            label = { Text("Expected Budget (₹) *") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-          )
-          OutlinedTextField(
-            value = preferredDate,
-            onValueChange = { preferredDate = it },
-            label = { Text("Preferred Date (YYYY-MM-DD) *") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-          )
-          OutlinedTextField(
-            value = preferredTime,
-            onValueChange = { preferredTime = it },
-            label = { Text("Preferred Time (HH:MM, IST) *") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-          )
-          OutlinedTextField(
-            value = details,
-            onValueChange = { details = it },
-            label = { Text("Public details (no address or contact)") },
-            modifier = Modifier.fillMaxWidth()
-          )
-        }
-      },
-      confirmButton = {
-        Button(
-          enabled = !sending && serviceRequired.isNotBlank() && (expectedBudget.toDoubleOrNull() ?: 0.0) > 0.0 && preferredDate.isNotBlank() && preferredTime.isNotBlank(),
-          onClick = {
-            sending = true
-            requestScope.launch {
-              val result = WorkvayaRepository.publishRequirement(serviceRequired.trim(), expectedBudget.toDoubleOrNull() ?: 0.0,
-                preferredDate.trim(), preferredTime.trim(), details.trim())
-              sending = false
-              if (result.isSuccess) {
-                showPostRequirementDialog = false
-                toastMsg = "Requirement published."
-              } else toastMsg = result.exceptionOrNull()?.message ?: "Unable to publish requirement."
-            }
-          }
-        ) {
-          Text("Post Requirement")
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { showPostRequirementDialog = false }) {
-          Text("Cancel")
-        }
-      }
-    )
+  var editing by remember { mutableStateOf<ServiceRequirement?>(null) }
+  var distanceLimit by remember { mutableIntStateOf(0) }
+  var maxPrice by remember { mutableStateOf("") }
+  var available by remember { mutableStateOf(false) }
+  var filters by remember { mutableStateOf(false) }
+  if(showPostRequirementDialog) {
+    EditNeed(activeUser,editing,{showPostRequirementDialog=false; editing=null},{
+      toastMsg=if(editing==null)"Request posted." else "Request updated."
+      selectedSubTab=1
+      showPostRequirementDialog=false
+      editing=null
+    })
   }
 
   Column(
@@ -165,7 +102,10 @@ fun CustomerServicesScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Text("Services & Bookings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+          Text(if(selectedSubTab==1)"My Requests" else if(selectedSubTab==2)"My Bookings" else "Services",
+            style = MaterialTheme.typography.titleLarge, modifier=Modifier.weight(1f), fontWeight = FontWeight.Bold)
+          if(selectedSubTab!=2) TextButton(onClick={selectedSubTab=2}){Text("Bookings")}
+          else TextButton(onClick={selectedSubTab=0}){Text("Services")}
           if (selectedSubTab == 1) {
             Button(
               onClick = { showPostRequirementDialog = true },
@@ -174,7 +114,7 @@ fun CustomerServicesScreen(
             ) {
               Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Post Requirement")
+              Text("Post")
             }
           }
         }
@@ -200,15 +140,28 @@ fun CustomerServicesScreen(
       }
     }
 
-    // Sub-tabs: Browse Services | Services Needed | My Bookings
+    if(selectedSubTab==0) {
+      Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+        TextButton(onClick={filters=!filters}){Text(if(filters)"Hide filters" else "Filters")}
+        TextButton(onClick={selectedSubTab=1;showPostRequirementDialog=true}){Text("Can't find it? Post a request")}
+      }
+      if(filters){
+        LazyRow(contentPadding=PaddingValues(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+          item { FilterChip(selected=available,onClick={available=!available},label={Text("Available now")}) }
+          items(listOf(0,5,10,25,50,100)){ km ->
+            FilterChip(selected=distanceLimit==km,onClick={distanceLimit=km},label={Text(if(km==0)"Any area" else "$km km")})
+          }
+        }
+        OutlinedTextField(maxPrice,{maxPrice=it.filter { ch->ch.isDigit() }.take(7)},label={Text("Maximum price in ₹")},singleLine=true,modifier=Modifier.padding(horizontal=16.dp))
+      }
+    }
     LazyRow(
       contentPadding = PaddingValues(horizontal = 16.dp),
       horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       val subTabs = listOf(
-        "Browse Services (${services.size})",
-        "Services Needed (${myRequirements.size})",
-        "My Bookings (${myBookings.size})"
+        "Find Services",
+        "Post a Request"
       )
       items(subTabs.size) { idx ->
         FilterChip(
@@ -241,9 +194,17 @@ fun CustomerServicesScreen(
       when (selectedSubTab) {
         0 -> {
           val q = searchQuery.trim().lowercase()
-          val filteredServices = services.filter {
-            q.isBlank() || it.title.lowercase().contains(q) || it.providerName.lowercase().contains(q) || it.category.displayName.lowercase().contains(q)
-          }
+          val filteredServices = services.filter { svc ->
+            val searchable=listOf(svc.title,svc.category.displayName,svc.providerName,svc.description,svc.location).joinToString(" ").lowercase()
+            svc.providerId!=activeUser.id &&
+              q.split(" ").all { term ->
+                if (term == "ac") Regex("""\bac\b|air condition""").containsMatchIn(searchable)
+                else searchable.contains(term)
+              } &&
+              (!available || svc.availability=="AVAILABLE_NOW") &&
+              (distanceLimit==0 || (svc.distanceKm>=0 && svc.distanceKm<=distanceLimit)) &&
+              svc.price <= (maxPrice.toDoubleOrNull()?:Double.MAX_VALUE)
+          }.sortedBy { if(it.distanceKm<0)Double.MAX_VALUE else it.distanceKm }
           if (filteredServices.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
               EmptyStateView(
@@ -269,22 +230,13 @@ fun CustomerServicesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                   ) {
-                    Box(
-                      modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                      contentAlignment = Alignment.Center
-                    ) {
-                      Icon(Icons.Filled.Handyman, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
+                    WorkvayaAvatar(userId=svc.providerId,displayName=svc.providerName,size=44.dp,remoteUrl=svc.avatarUrl)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                       Text(svc.providerName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                       Text("${svc.title} • ${svc.category.displayName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (svc.rating > 0.0) {
-                          RatingBadge(rating = svc.rating)
-                        }
-                        Text("₹${String.format("%.0f", svc.price)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(svc.estimatedDuration, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                      }
+                      Text("₹${String.format("%.2f", svc.price)} · ${svc.estimatedDuration}",
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                      if (svc.rating > 0.0) RatingBadge(rating = svc.rating)
                     }
                     Button(
                       onClick = { selectedService = svc },
@@ -293,6 +245,10 @@ fun CustomerServicesScreen(
                     ) {
                       Text("Book Now")
                     }
+                  }
+                  Column(Modifier.padding(start=14.dp,end=14.dp,bottom=12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                    val area=if(svc.distanceKm>=0) "${svc.distanceKm} km · ${svc.location}" else svc.location
+                    Text(area+" · "+svc.availability.replace('_',' ').lowercase(),style=MaterialTheme.typography.bodySmall)
                   }
                 }
               }
@@ -316,7 +272,7 @@ fun CustomerServicesScreen(
                 ) {
                   Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                   Spacer(modifier = Modifier.width(6.dp))
-                  Text("Post Requirement")
+                  Text("Post a Request")
                 }
               }
             }
@@ -346,17 +302,17 @@ fun CustomerServicesScreen(
                     HorizontalDivider()
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                       Text("Budget: ₹${req.expectedBudget}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                      Text("When: ${req.preferredDate} at ${req.preferredTime}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      val timeSuffix = if (req.preferredTime.isNotBlank()) " at ${IstScheduleUtils.formatDisplayTime(req.preferredTime)}" else ""
+                      Text("When: ${IstScheduleUtils.formatDisplayDate(req.preferredDate)}$timeSuffix", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (req.additionalDetails.isNotBlank()) {
                       Text("Details: ${req.additionalDetails}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text("Location: ${req.location}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
-                    req.responses.forEach { response ->
-                      TextButton(onClick = { viewingProviderId = response.providerId to response.providerName }) {
-                        Text("${response.providerName} is interested · View provider")
-                      }
-                    }
+                    CustomerOffers(req,activeUser.location.fullLabel(),
+                      edit={editing=req;showPostRequirementDialog=true},
+                      profile={id,name->viewingProviderId=id to name},
+                      booked={selectedSubTab=2;toastMsg="Worker booked."})
                   }
                 }
               }
@@ -371,7 +327,7 @@ fun CustomerServicesScreen(
               EmptyStateView(
                 icon = Icons.Filled.BookmarkBorder,
                 title = "No active bookings",
-                message = "Book a verified service provider from Browse Services to track bookings here."
+                message = "Choose a service or confirm a quote to track bookings here."
               )
             }
           } else {
@@ -405,30 +361,12 @@ fun CustomerServicesScreen(
                       Text("Date & Time: ${booking.date} at ${booking.time}", style = MaterialTheme.typography.bodySmall)
                       Text("₹${booking.amount}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                     }
+                    com.example.ui.common.WorkVayaDirectPay(booking.id, booking.status.name)
                     Text("Provider: ${booking.providerName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Text("Invoice: ${booking.invoiceNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
-
-                    if (booking.attachmentPaths.isNotEmpty()) {
-                      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(booking.attachmentPaths) { path ->
-                          AsyncImage(
-                            model = File(path),
-                            contentDescription = "Booking reference photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp))
-                          )
-                        }
-                      }
-                    }
+                    BookingContactActionsRow(booking = booking, isWorkerView = false)
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                      OutlinedButton(
-                        onClick = { expandedBookingId = if (showPhotos) null else booking.id },
-                        modifier = Modifier.weight(1f).height(48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                      ) {
-                        Text(if (showPhotos) "Hide Photos" else "Add / View Photos")
-                      }
                       if (booking.status == BookingStatus.ACCEPTED || booking.status == BookingStatus.SCHEDULED) {
                         Button(
                           onClick = { WorkvayaRepository.updateBookingStatus(booking.id, BookingStatus.CANCELLED) },
@@ -439,18 +377,6 @@ fun CustomerServicesScreen(
                           Text("Cancel")
                         }
                       }
-                    }
-
-                    if (showPhotos) {
-                      WorkvayaMediaPicker(
-                        ownerUserId = activeUser.id,
-                        entityRef = "booking:${booking.id}",
-                        purpose = MediaPurpose.BOOKING_REFERENCE,
-                        title = "Booking Reference Photos",
-                        subtitle = "Share photos with your provider to prepare accurately.",
-                        maxPhotos = 4,
-                        allowMultiple = true
-                      )
                     }
                   }
                 }

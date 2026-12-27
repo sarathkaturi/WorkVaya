@@ -4,10 +4,26 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Address
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Looper
+import androidx.core.location.LocationManagerCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.CurrentLocationRequest
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -77,32 +93,34 @@ data class MapPin(
   val longitude: Double
 )
 
+sealed class LocationDetectResult {
+  data class Success(val location: UserLocation) : LocationDetectResult()
+  data object PermissionDenied : LocationDetectResult()
+  data object LocationServicesDisabled : LocationDetectResult()
+  data class Unavailable(val message: String) : LocationDetectResult()
+}
+
 /**
- * Checks runtime location permissions and attempts to read the last known GPS/Network
- * location and reverse-geocode it into a [UserLocation]. Returns null if unavailable.
+ * Checks runtime location permissions, verifies device location services are enabled,
+ * requests a fresh GPS/network fix (using FusedLocationProviderClient with Android
+ * LocationManager fallback and retry), and reverse-geocodes into [UserLocation].
  */
-@SuppressLint("MissingPermission")
-suspend fun detectCurrentLocation(context: Context): UserLocation? = withContext(Dispatchers.IO) {
+suspend fun detectCurrentLocationDetailed(context: Context): LocationDetectResult = withContext(Dispatchers.IO) {
   val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
   val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-  if (!fineGranted && !coarseGranted) return@withContext null
+  if (!fineGranted && !coarseGranted) return@withContext LocationDetectResult.PermissionDenied
 
-  val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@withContext null
-  val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-  var best: Location? = null
-  for (provider in providers) {
-    try {
-      if (manager.isProviderEnabled(provider)) {
-        val loc = manager.getLastKnownLocation(provider)
-        if (loc != null && (best == null || loc.accuracy < best.accuracy)) {
-          best = loc
-        }
-      }
-    } catch (_: SecurityException) {
-      // Ignore unauthorized provider
-    }
+  val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+    ?: return@withContext LocationDetectResult.Unavailable("Location service is unavailable on this device.")
+
+  if (!LocationManagerCompat.isLocationEnabled(manager)) {
+    return@withContext LocationDetectResult.LocationServicesDisabled
   }
-  val loc = best ?: return@withContext null
+
+  val loc = acquireFreshLocation(context, manager, fineGranted)
+    ?: return@withContext LocationDetectResult.Unavailable(
+      "Could not obtain a GPS fix in time. Move to an open area, or use PIN code / map selection."
+    )
 
   var city = ""
   var district = ""
@@ -110,23 +128,16 @@ suspend fun detectCurrentLocation(context: Context): UserLocation? = withContext
   var pin = ""
   var mandal = ""
 
-  try {
-    val geocoder = Geocoder(context, Locale.getDefault())
-    @Suppress("DEPRECATION")
-    val addresses = geocoder.getFromLocation(loc.latitude, loc.longitude, 1)
-    val addr = addresses?.firstOrNull()
-    if (addr != null) {
-      city = addr.subLocality ?: addr.locality ?: ""
-      district = addr.subAdminArea ?: addr.locality ?: ""
-      mandal = addr.subLocality ?: ""
-      state = addr.adminArea ?: ""
-      pin = addr.postalCode?.filter { it.isDigit() }?.take(6) ?: ""
-    }
-  } catch (_: Exception) {
-    // Geocoder unavailable on offline devices; fallback to Nominatim below
+  val addr = reverseGeocodeAndroid(context, loc.latitude, loc.longitude)
+  if (addr != null) {
+    city = addr.subLocality ?: addr.locality ?: ""
+    district = addr.subAdminArea ?: addr.locality ?: ""
+    mandal = addr.subLocality ?: ""
+    state = addr.adminArea ?: ""
+    pin = addr.postalCode?.filter { it.isDigit() }?.take(6) ?: ""
   }
 
-  if (state.isBlank() || district.isBlank() || pin.isBlank()) {
+  if (state.isBlank() || district.isBlank() || mandal.isBlank() || city.isBlank() || pin.isBlank()) {
     val nom = IndiaPinCodeService.reverseGeocodeNominatim(loc.latitude, loc.longitude)
     if (nom != null) {
       if (state.isBlank()) state = nom.state
@@ -144,20 +155,181 @@ suspend fun detectCurrentLocation(context: Context): UserLocation? = withContext
     subDistrictName = mandal
   )
 
-  UserLocation(
-    country = "India",
-    state = lgdState?.name ?: state,
-    district = lgdDist?.name ?: district,
-    cityOrVillage = city.ifBlank { if (state.isBlank()) "Current GPS Area" else district },
-    mandalOrTaluk = lgdSub?.name ?: mandal,
-    pinCode = pin,
-    stateCode = lgdState?.code.orEmpty(),
-    districtCode = lgdDist?.code.orEmpty(),
-    subDistrictCode = lgdSub?.code.orEmpty(),
-    latitude = loc.latitude,
-    longitude = loc.longitude,
-    isConfirmed = true
+  LocationDetectResult.Success(
+    UserLocation(
+      country = "India",
+      state = lgdState?.name ?: state,
+      district = lgdDist?.name ?: district,
+      cityOrVillage = city.ifBlank { if (state.isBlank()) "Current GPS Area" else district },
+      mandalOrTaluk = lgdSub?.name ?: mandal,
+      pinCode = pin,
+      stateCode = lgdState?.code.orEmpty(),
+      districtCode = lgdDist?.code.orEmpty(),
+      subDistrictCode = lgdSub?.code.orEmpty(),
+      latitude = loc.latitude,
+      longitude = loc.longitude,
+      isConfirmed = true
+    )
   )
+}
+
+suspend fun detectCurrentLocation(context: Context): UserLocation? {
+  return (detectCurrentLocationDetailed(context) as? LocationDetectResult.Success)?.location
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun acquireFreshLocation(
+  context: Context,
+  manager: LocationManager,
+  fineGranted: Boolean
+): Location? {
+  val playServicesAvailable = runCatching {
+    GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+  }.getOrDefault(false)
+
+  // Attempt 1 & 2 via FusedLocationProviderClient when available
+  if (playServicesAvailable) {
+    val primaryPriority = if (fineGranted) Priority.PRIORITY_HIGH_ACCURACY else Priority.PRIORITY_BALANCED_POWER_ACCURACY
+    fetchFusedCurrentLocation(context, primaryPriority, timeoutMs = 7_000L)?.let { return it }
+
+    // Retry with balanced power accuracy (faster network/cell/Wi-Fi fix if GPS indoors timed out)
+    if (fineGranted) {
+      fetchFusedCurrentLocation(context, Priority.PRIORITY_BALANCED_POWER_ACCURACY, timeoutMs = 5_000L)?.let { return it }
+    }
+  }
+
+  // Fallback to Android LocationManager active updates (GPS first if fine, then Network)
+  val activeProviders = buildList {
+    if (fineGranted && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+      add(LocationManager.GPS_PROVIDER)
+    }
+    if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+      add(LocationManager.NETWORK_PROVIDER)
+    }
+  }
+  for (provider in activeProviders) {
+    fetchLocationManagerUpdate(manager, provider, timeoutMs = 6_000L)?.let { return it }
+  }
+
+  // Final fallback: most recent cached fix only if fresh methods returned nothing
+  val allProviders = buildList {
+    if (fineGranted) add(LocationManager.GPS_PROVIDER)
+    add(LocationManager.NETWORK_PROVIDER)
+    add(LocationManager.PASSIVE_PROVIDER)
+  }
+  var best: Location? = null
+  for (provider in allProviders) {
+    try {
+      if (manager.isProviderEnabled(provider)) {
+        val loc = manager.getLastKnownLocation(provider)
+        if (loc != null && (best == null || loc.time > best.time || (loc.time == best.time && loc.accuracy < best.accuracy))) {
+          best = loc
+        }
+      }
+    } catch (_: SecurityException) {
+      // Ignore unauthorized provider
+    }
+  }
+  return best
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun fetchFusedCurrentLocation(
+  context: Context,
+  priority: Int,
+  timeoutMs: Long
+): Location? = withTimeoutOrNull(timeoutMs) {
+  val client = LocationServices.getFusedLocationProviderClient(context)
+  val cts = CancellationTokenSource()
+  val request = CurrentLocationRequest.Builder()
+    .setPriority(priority)
+    .setMaxUpdateAgeMillis(0L)
+    .setDurationMillis(timeoutMs - 500L)
+    .build()
+
+  val direct = suspendCancellableCoroutine<Location?> { cont ->
+    cont.invokeOnCancellation { cts.cancel() }
+    client.getCurrentLocation(request, cts.token)
+      .addOnSuccessListener { loc -> if (cont.isActive) cont.resume(loc) }
+      .addOnFailureListener { if (cont.isActive) cont.resume(null) }
+  }
+  if (direct != null) return@withTimeoutOrNull direct
+
+  // Secondary fused attempt using single-update LocationRequest
+  suspendCancellableCoroutine<Location?> { cont ->
+    val req = LocationRequest.Builder(priority, 1_000L)
+      .setMaxUpdates(1)
+      .setDurationMillis(timeoutMs - 500L)
+      .build()
+    val callback = object : LocationCallback() {
+      override fun onLocationResult(result: LocationResult) {
+        client.removeLocationUpdates(this)
+        if (cont.isActive) cont.resume(result.lastLocation)
+      }
+    }
+    cont.invokeOnCancellation { client.removeLocationUpdates(callback) }
+    try {
+      client.requestLocationUpdates(req, callback, Looper.getMainLooper())
+        .addOnFailureListener {
+          client.removeLocationUpdates(callback)
+          if (cont.isActive) cont.resume(null)
+        }
+    } catch (_: Exception) {
+      if (cont.isActive) cont.resume(null)
+    }
+  }
+}
+
+@SuppressLint("MissingPermission")
+private suspend fun fetchLocationManagerUpdate(
+  manager: LocationManager,
+  provider: String,
+  timeoutMs: Long
+): Location? = withTimeoutOrNull(timeoutMs) {
+  suspendCancellableCoroutine { cont ->
+    val listener = object : LocationListener {
+      override fun onLocationChanged(location: Location) {
+        manager.removeUpdates(this)
+        if (cont.isActive) cont.resume(location)
+      }
+      override fun onProviderDisabled(provider: String) {
+        manager.removeUpdates(this)
+        if (cont.isActive) cont.resume(null)
+      }
+    }
+    cont.invokeOnCancellation { manager.removeUpdates(listener) }
+    try {
+      manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+    } catch (_: Exception) {
+      if (cont.isActive) cont.resume(null)
+    }
+  }
+}
+
+private suspend fun reverseGeocodeAndroid(context: Context, lat: Double, lng: Double): Address? {
+  if (!Geocoder.isPresent()) return null
+  val geocoder = Geocoder(context, Locale.getDefault())
+  return try {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      withTimeoutOrNull(4_000L) {
+        suspendCancellableCoroutine { cont ->
+          geocoder.getFromLocation(lat, lng, 1, object : Geocoder.GeocodeListener {
+            override fun onGeocode(addresses: MutableList<Address>) {
+              if (cont.isActive) cont.resume(addresses.firstOrNull())
+            }
+            override fun onError(errorMessage: String?) {
+              if (cont.isActive) cont.resume(null)
+            }
+          })
+        }
+      }
+    } else {
+      @Suppress("DEPRECATION")
+      geocoder.getFromLocation(lat, lng, 1)?.firstOrNull()
+    }
+  } catch (_: Exception) {
+    null
+  }
 }
 
 /**
@@ -569,23 +741,32 @@ fun LocationAndRadiusDialog(
     statusMsg = ""
     errorMsg = ""
     scope.launch {
-      val detected = detectCurrentLocation(context)
-      detecting = false
-      if (detected != null) {
-        stateName = detected.state
-        stateCode = detected.stateCode
-        districtName = detected.district
-        districtCode = detected.districtCode
-        subDistrictName = detected.mandalOrTaluk
-        subDistrictCode = detected.subDistrictCode
-        locality = detected.cityOrVillage
-        if (detected.pinCode.isNotBlank()) pin = detected.pinCode
-        latitude = detected.latitude
-        longitude = detected.longitude
-        statusMsg = "GPS location detected. Verify fields and tap Save."
-      } else {
-        errorMsg = "Could not detect GPS location. Enter a PIN code, pick from lists, or tap the map."
+      when (val result = detectCurrentLocationDetailed(context)) {
+        is LocationDetectResult.Success -> {
+          val detected = result.location
+          stateName = detected.state
+          stateCode = detected.stateCode
+          districtName = detected.district
+          districtCode = detected.districtCode
+          subDistrictName = detected.mandalOrTaluk
+          subDistrictCode = detected.subDistrictCode
+          locality = detected.cityOrVillage
+          if (detected.pinCode.isNotBlank()) pin = detected.pinCode
+          latitude = detected.latitude
+          longitude = detected.longitude
+          statusMsg = "GPS location detected. Verify fields and tap Save."
+        }
+        LocationDetectResult.PermissionDenied -> {
+          errorMsg = "Location permission denied. Select your area manually or use PIN lookup."
+        }
+        LocationDetectResult.LocationServicesDisabled -> {
+          errorMsg = "Device location services (GPS) are turned off. Enable Location in device settings, or enter a PIN code below."
+        }
+        is LocationDetectResult.Unavailable -> {
+          errorMsg = result.message
+        }
       }
+      detecting = false
     }
   }
 

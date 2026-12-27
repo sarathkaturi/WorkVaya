@@ -1,14 +1,22 @@
 package com.example.data.repository
 
+import android.content.Context
+import android.content.SharedPreferences
+import com.example.data.firebase.WorkvayaFirestoreRepository
 import com.example.data.model.*
 import com.example.data.remote.MarketplaceRemote
 import com.example.data.remote.MarketplacePublicProfileDto
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -26,8 +34,53 @@ object WorkvayaRepository {
   private val _currentUser = MutableStateFlow<User?>(null)
   val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
+  val activeWorkspace: StateFlow<WorkspaceMode> = _currentUser
+    .map { it?.activeWorkspace ?: WorkspaceMode.CUSTOMER }
+    .stateIn(
+      scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+      started = SharingStarted.Eagerly,
+      initialValue = WorkspaceMode.CUSTOMER
+    )
+
+  @Volatile
+  private var hasExplicitWorkspaceSelection = false
+
+  @Volatile
+  private var workspacePrefs: SharedPreferences? = null
+
+  private val workspacePersistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  fun initWorkspaceStorage(context: Context) {
+    if (workspacePrefs == null) {
+      workspacePrefs = context.applicationContext.getSharedPreferences(
+        "workvaya_workspace_prefs",
+        Context.MODE_PRIVATE
+      )
+    }
+  }
+
+  private fun persistLocalWorkspace(userKey: String?, mode: WorkspaceMode) {
+    val prefs = workspacePrefs ?: return
+    val key = userKey?.takeIf { it.isNotBlank() } ?: return
+    prefs.edit().putString("ws_$key", mode.key).apply()
+  }
+
+  fun readPersistedWorkspace(userKey: String?): WorkspaceMode? {
+    val prefs = workspacePrefs ?: return null
+    val key = userKey?.takeIf { it.isNotBlank() } ?: return null
+    val raw = prefs.getString("ws_$key", null) ?: return null
+    return WorkspaceMode.entries.firstOrNull { it.key == raw }
+  }
+
+  private fun publishCurrentUser(user: User?) {
+    _currentUser.value = user
+  }
+
   private val _isDemoMode = MutableStateFlow(false)
   val isDemoMode: StateFlow<Boolean> = _isDemoMode.asStateFlow()
+
+  private val _contactPrivacy = MutableStateFlow(com.example.data.remote.ContactPrivacyDto())
+  val contactPrivacy: StateFlow<com.example.data.remote.ContactPrivacyDto> = _contactPrivacy.asStateFlow()
 
   private val _users = MutableStateFlow<List<User>>(emptyList())
   val users: StateFlow<List<User>> = _users.asStateFlow()
@@ -88,6 +141,15 @@ object WorkvayaRepository {
   private val _marketplaceError = MutableStateFlow<String?>(null)
   val marketplaceError: StateFlow<String?> = _marketplaceError.asStateFlow()
 
+  private val _isDigitalIdAvailable = MutableStateFlow(false)
+  val isDigitalIdAvailable: StateFlow<Boolean> = _isDigitalIdAvailable.asStateFlow()
+
+  init {
+    com.example.data.media.WorkvayaMediaManager.onAvatarUploaded = {
+      marketScope.launch { refreshMarketplace() }
+    }
+  }
+
   private suspend fun <T> marketAction(action: suspend (com.example.data.remote.WorkvayaApiService) -> T): Result<T> {
     return marketMutex.withLock {
       val uid = MarketplaceRemote.uid()
@@ -100,9 +162,13 @@ object WorkvayaRepository {
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        val message = e.message ?: "Marketplace server unavailable. Try again."
+        val message = when (e) {
+          is java.io.IOException -> "Connection failed. Check your network and retry."
+          is IllegalStateException -> e.message?.take(180) ?: "Please try again."
+          else -> "Could not sync the marketplace. Please try again."
+        }
         if (uid == MarketplaceRemote.uid() && _currentUser.value != null) _marketplaceError.value = message
-        Result.failure(e)
+        Result.failure(IllegalStateException(message,e))
       }
     }
   }
@@ -111,12 +177,26 @@ object WorkvayaRepository {
     val uid = MarketplaceRemote.uid()
     val current = _currentUser.value ?: error("Sign in first.")
     val worker = current.activeWorkspace == WorkspaceMode.WORKER_PROVIDER || current.activeWorkspace == WorkspaceMode.BOTH
-    val identity = MarketplaceRemote.checked(api.syncMarketplaceProfile(mapOf(
-      "enableProvider" to worker,
+    val pendingAvatar = com.example.data.media.WorkvayaMediaManager.attachments.value.firstOrNull {
+      it.ownerUserId == current.id &&
+        it.purpose == com.example.data.media.MediaPurpose.PROFILE_AVATAR &&
+        it.uploadState != com.example.data.media.MediaUploadState.UPLOADED
+    }
+    if (pendingAvatar != null) {
+      com.example.data.media.WorkvayaMediaManager.uploadAttachment(pendingAvatar.id)
+    }
+    com.example.data.media.WorkvayaMediaManager.restoreRemoteProfilePhoto(current.id)
+    val hasUploadedPhoto = com.example.data.media.WorkvayaMediaManager.hasUploadedProfilePhoto(current.id)
+    val identity = MarketplaceRemote.checked(api.syncMarketplaceProfile(mapOf<String,Any>(
+      "enableProvider" to (worker && current.isWorkerEligible(hasUploadedPhoto)),
       "area" to current.location.publicAreaLabel(),
       "headline" to current.headline.takeUnless { it == "Verified WorkVaya Member" }.orEmpty(),
       "experience" to current.experienceSummary,
-      "skills" to current.skills.map { it.name }
+      "skills" to current.skills.map { it.name },
+      "availability" to current.availabilityStatus.name
+    ) + listOfNotNull(
+      current.location.latitude?.let { "latitude" to it },
+      current.location.longitude?.let { "longitude" to it }
     )))
     val remoteListings = MarketplaceRemote.checked(api.getServices())
     val remoteBookings = MarketplaceRemote.checked(api.getBookings())
@@ -133,40 +213,208 @@ object WorkvayaRepository {
     _notifications.value = alerts.map { AppNotification(it.id,it.title,it.body,it.eventType,it.createdAt,it.isRead,it.orderRef) }
     // Online payments are disabled; do not infer earnings from unpaid bookings.
     _earnings.value = emptyList()
+    refreshContactPrivacy()
+    refreshDigitalId()
   }
 
-  suspend fun requestBooking(service: ServiceListing, date: String, time: String, address: String, requestId: String): Result<Booking> {
+  suspend fun refreshContactPrivacy(): Result<com.example.data.remote.ContactPrivacyDto> =
+    runCatching {
+      val api = MarketplaceRemote.service()
+      val dto = MarketplaceRemote.checked(api.getMyContact())
+      _contactPrivacy.value = dto
+      val cur = _currentUser.value
+      if (cur != null) {
+        val updated = cur.copy(
+          phone = dto.phone.ifBlank { cur.phone },
+          phoneVerified = dto.mobileVerified
+        )
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+      dto
+    }
+
+  suspend fun updateContactPrivacy(
+    phone: String? = null,
+    bookingContactConsent: Boolean? = null,
+    publicQrContactConsent: Boolean? = null
+  ): Result<com.example.data.remote.ContactPrivacyDto> =
+    marketAction { api ->
+      val body = buildMap<String, Any> {
+        phone?.let { put("phone", it) }
+        bookingContactConsent?.let { put("bookingContactConsent", it) }
+        publicQrContactConsent?.let { put("publicQrContactConsent", it) }
+      }
+      val dto = MarketplaceRemote.checked(api.updateMyContact(body))
+      _contactPrivacy.value = dto
+      val cur = _currentUser.value
+      if (cur != null) {
+        val updated = cur.copy(
+          phone = dto.phone.ifBlank { cur.phone },
+          phoneVerified = dto.mobileVerified
+        )
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+      dto
+    }
+
+  suspend fun getBookingContact(bookingId: String): Result<com.example.data.remote.BookingContactDto> =
+    marketAction { api ->
+      MarketplaceRemote.checked(api.getBookingContact(bookingId))
+    }
+
+  suspend fun requestBooking(service: ServiceListing, date: String, time: String, address: String, requestId: String, notes:String = ""): Result<Booking> {
     val result = marketAction { api ->
       MarketplaceRemote.checked(api.requestMarketplaceBooking(mapOf("serviceId" to service.id, "date" to date,
-        "time" to time, "address" to address, "requestId" to requestId)))
+        "time" to time, "address" to address, "requestId" to requestId, "notes" to notes)))
     }
     if (result.isSuccess) refreshMarketplace()
     return result
   }
 
-  suspend fun publishService(title: String, price: Double, duration: String, category: ServiceCategory): Result<ServiceListing> {
+  suspend fun publishService(
+    title: String,
+    price: Double,
+    duration: String,
+    category: ServiceCategory,
+    mediaIds: List<String> = emptyList(), description: String = ""
+  ): Result<ServiceListing> {
     val ready = refreshMarketplace()
     if (ready.isFailure) return Result.failure(ready.exceptionOrNull()!!)
+    val payload = buildMap<String, Any> {
+      put("title", title)
+      put("price", price)
+      put("estimatedDuration", duration)
+      put("description",description.trim())
+      put("category", category.name)
+      if (mediaIds.isNotEmpty()) put("mediaIds", mediaIds)
+    }
     val result = marketAction { api ->
-      MarketplaceRemote.checked(api.createService(mapOf("title" to title,"price" to price,"estimatedDuration" to duration,"category" to category.name)))
+      MarketplaceRemote.checked(api.createService(payload))
     }
     if (result.isSuccess) refreshMarketplace()
     return result
   }
 
-  suspend fun publishRequirement(serviceRequired:String, expectedBudget:Double, preferredDate:String, preferredTime:String, additionalDetails:String): Result<ServiceRequirement> {
-    val ready = refreshMarketplace()
-    if (ready.isFailure) return Result.failure(ready.exceptionOrNull()!!)
-    val result = marketAction { api ->
-      MarketplaceRemote.checked(api.postServiceRequirement(mapOf("serviceRequired" to serviceRequired,"expectedBudget" to expectedBudget,
-        "preferredDate" to preferredDate,"preferredTime" to preferredTime,"additionalDetails" to additionalDetails)))
+  suspend fun changeRequest(id:String?, body:Map<String,Any>):Result<Unit> {
+    if (body["cancel"] != true) {
+      val ready=refreshMarketplace()
+      if (ready.isFailure) return ready
     }
-    if (result.isSuccess) refreshMarketplace()
+    return changeMarket { api ->
+      if(id==null) MarketplaceRemote.checked(api.postServiceRequirement(body))
+      else MarketplaceRemote.checked(api.editRequest(id,body))
+    }
+  }
+
+  suspend fun sendQuote(id:String, body:Map<String,Any>) = changeMarket {
+    MarketplaceRemote.checked(it.respondMarketplaceRequirement(id,body))
+  }
+
+  suspend fun withdrawQuote(id:String) = changeMarket { MarketplaceRemote.checked(it.withdrawQuote(id)) }
+
+  suspend fun chooseQuote(
+    id: String,
+    quoteId: String,
+    address: String,
+    date: String = "",
+    time: String = ""
+  ) = changeMarket {
+    val body = buildMap<String, String> {
+      put("quoteId", quoteId)
+      put("address", address)
+      if (date.isNotBlank()) put("date", date)
+      if (time.isNotBlank()) put("time", time)
+    }
+    MarketplaceRemote.checked(it.confirmQuote(id, body))
+  }
+
+  private suspend fun changeMarket(action:suspend (com.example.data.remote.WorkvayaApiService)->Unit):Result<Unit> {
+    val result=marketAction(action)
+    if(result.isSuccess) refreshMarketplace()
     return result
   }
 
   suspend fun loadPublicProfile(id:String): Result<MarketplacePublicProfileDto> =
     marketAction { MarketplaceRemote.checked(it.marketplacePublicProfile(id)) }
+
+  suspend fun refreshDigitalId(): Result<com.example.data.remote.DigitalIdMeDto> =
+    runCatching {
+      val api = MarketplaceRemote.service()
+      val dto = MarketplaceRemote.checked(api.getMyDigitalId())
+      val valid = dto.workVayaId.startsWith("WVY-") &&
+        dto.publicVerifyToken.isNotBlank() &&
+        dto.verificationUrl.startsWith("https://") &&
+        !dto.isRevoked
+      _isDigitalIdAvailable.value = valid
+      val cur = _currentUser.value
+      if (cur != null && valid) {
+        val updated = cur.copy(
+          workVayaId = dto.workVayaId,
+          emailVerified = dto.badges.emailVerified,
+          phoneVerified = dto.badges.mobileVerified,
+          joinedAt = dto.joinedAt.ifBlank { cur.joinedAt },
+          publicVerifyToken = dto.publicVerifyToken,
+          publicVerifyUrl = dto.verificationUrl,
+          publicVerifyRevoked = dto.isRevoked,
+          customerPublicOptIn = dto.customerPublicOptIn,
+          idVerificationStatus = if (dto.badges.identityVerified) VerificationStatus.VERIFIED else VerificationStatus.NOT_STARTED
+        )
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+      dto
+    }.onFailure {
+      _isDigitalIdAvailable.value = false
+    }
+
+  suspend fun regenerateDigitalIdToken(): Result<com.example.data.remote.DigitalIdTokenDto> =
+    runCatching {
+      val api = MarketplaceRemote.service()
+      val resp = api.regenerateDigitalIdToken()
+      if (resp.code() == 404) {
+        error("Digital ID QR regeneration is temporarily unavailable. Please try again later.")
+      }
+      val dto = MarketplaceRemote.checked(resp)
+      val cur = _currentUser.value
+      if (cur != null) {
+        val updated = cur.copy(
+          publicVerifyToken = dto.publicVerifyToken,
+          publicVerifyUrl = dto.verificationUrl,
+          publicVerifyRevoked = dto.isRevoked
+        )
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+      dto
+    }
+
+  suspend fun revokeDigitalIdToken(): Result<Unit> =
+    runCatching {
+      val api = MarketplaceRemote.service()
+      MarketplaceRemote.checked(api.revokeDigitalIdToken())
+      val cur = _currentUser.value
+      if (cur != null) {
+        val updated = cur.copy(publicVerifyRevoked = true)
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+    }
+
+  suspend fun updateDigitalIdPrivacy(optIn: Boolean): Result<Boolean> =
+    runCatching {
+      val api = MarketplaceRemote.service()
+      val res = MarketplaceRemote.checked(api.updateDigitalIdPrivacy(mapOf("customerPublicOptIn" to optIn)))
+      val effective = res["customerPublicOptIn"] ?: optIn
+      val cur = _currentUser.value
+      if (cur != null) {
+        val updated = cur.copy(customerPublicOptIn = effective)
+        replaceUser(updated)
+        publishCurrentUser(updated)
+      }
+      effective
+    }
 
   // ---------------- Identity & Auth ----------------
 
@@ -417,20 +665,24 @@ object WorkvayaRepository {
 
   fun applyAsPartner(businessName: String, category: String, experience: String) {
     val current = _currentUser.value ?: return
+    val hasPhoto = com.example.data.media.WorkvayaMediaManager.hasUploadedProfilePhoto(current.id) ||
+      !current.profilePhotoUri.isNullOrBlank()
+    val eligible = current.isWorkerEligible(hasPhoto)
+    val nextAuthorized = if (eligible) {
+      (current.authorizedWorkspaces + WorkspaceMode.CUSTOMER.key + WorkspaceMode.WORKER_PROVIDER.key + WorkspaceMode.BOTH.key).distinct()
+    } else current.authorizedWorkspaces
     val updated = current.copy(
-      companyName = businessName.trim(),
-      businessCategory = category.trim(),
-      experienceSummary = experience.trim(),
-      partnerApplicationStatus = VerificationStatus.PENDING
+      companyName = businessName.trim().ifBlank { current.companyName },
+      businessCategory = category.trim().ifBlank { current.businessCategory },
+      experienceSummary = experience.trim().ifBlank { current.experienceSummary },
+      roles = if (eligible) (current.roles + UserRole.PARTNER).distinct() else current.roles,
+      activeRole = if (eligible) UserRole.PARTNER else current.activeRole,
+      authorizedWorkspaces = nextAuthorized,
+      activeWorkspace = if (eligible) WorkspaceMode.WORKER_PROVIDER else current.activeWorkspace,
+      partnerApplicationStatus = if (eligible) VerificationStatus.VERIFIED else VerificationStatus.NOT_STARTED
     )
     replaceUser(updated)
-    _currentUser.value = updated
-    pushNotification(
-      title = "Partner Application Submitted",
-      body = "Your request to become a WORKVAYA service provider is under review. You'll be notified once approved.",
-      type = "VERIFICATION",
-      statusLabel = "Pending review"
-    )
+    publishCurrentUser(updated)
   }
 
   fun updateProfileDetails(name: String, phone: String, headline: String, bio: String) {
@@ -555,9 +807,33 @@ object WorkvayaRepository {
       else -> UserRole.CUSTOMER
     }
     val updated = user.copy(activeWorkspace = mode, activeRole = mappedRole)
+    hasExplicitWorkspaceSelection = true
     replaceUser(updated)
-    _currentUser.value = updated
+    publishCurrentUser(updated)
+    persistLocalWorkspace(updated.email.ifBlank { updated.id }, mode)
     return true
+  }
+
+  /**
+   * Persists the current workspace selection to Firestore on an application-lifetime scope
+   * so switching screens never cancels the remote write.
+   */
+  fun persistWorkspaceSelectionAsync(context: Context) {
+    val latest = _currentUser.value ?: return
+    persistLocalWorkspace(latest.email.ifBlank { latest.id }, latest.activeWorkspace)
+    val appContext = context.applicationContext
+    if (runCatching { Firebase.auth.currentUser != null }.getOrDefault(false)) {
+      val safeRole = if (latest.activeRole == UserRole.PARTNER) "PARTNER" else "CUSTOMER"
+      val activeKey = latest.activeWorkspace.key
+      val authorized = latest.authorizedWorkspaces
+      workspacePersistScope.launch {
+        WorkvayaFirestoreRepository(appContext).updateWorkspaceSelection(
+          activeRole = safeRole,
+          activeWorkspace = activeKey,
+          authorizedWorkspaces = authorized
+        )
+      }
+    }
   }
 
   /**
@@ -582,7 +858,7 @@ object WorkvayaRepository {
       else -> if (user.activeRole == UserRole.PLATFORM_STAFF) UserRole.PLATFORM_STAFF else UserRole.CUSTOMER
     }
     val nextPartnerStatus = if (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) {
-      VerificationStatus.PENDING
+      VerificationStatus.VERIFIED
     } else user.partnerApplicationStatus
 
     val updated = user.copy(
@@ -599,13 +875,15 @@ object WorkvayaRepository {
         (user.partnerCapabilities + mode.displayName).distinct()
       } else user.partnerCapabilities
     )
+    hasExplicitWorkspaceSelection = true
     replaceUser(updated)
-    _currentUser.value = updated
+    publishCurrentUser(updated)
+    persistLocalWorkspace(updated.email.ifBlank { updated.id }, mode)
     pushNotification(
       title = "${mode.displayName} Activated",
       body = "Switched to ${mode.displayName} mode on ${user.workVayaId}.",
       type = "VERIFICATION",
-      statusLabel = if (mode == WorkspaceMode.WORKER_PROVIDER || mode == WorkspaceMode.BOTH) "Pending review" else "Active"
+      statusLabel = "Active"
     )
   }
 
@@ -619,7 +897,13 @@ object WorkvayaRepository {
       WorkspaceMode.entries.any { it.key == key }
     }.ifEmpty { listOf(WorkspaceMode.CUSTOMER.key) }
     val normalizedList = (allowedKeys + WorkspaceMode.CUSTOMER.key).distinct()
-    val safeActive = if (normalizedList.contains(activeWorkspace.key)) activeWorkspace else WorkspaceMode.CUSTOMER
+    val localSaved = readPersistedWorkspace(user.email.ifBlank { user.id })
+    val targetWorkspace = when {
+      hasExplicitWorkspaceSelection -> user.activeWorkspace
+      localSaved != null && normalizedList.contains(localSaved.key) -> localSaved
+      else -> activeWorkspace
+    }
+    val safeActive = if (normalizedList.contains(targetWorkspace.key)) targetWorkspace else WorkspaceMode.CUSTOMER
     val nextRoles = if (normalizedList.contains(WorkspaceMode.WORKER_PROVIDER.key) || normalizedList.contains(WorkspaceMode.BOTH.key)) {
       (user.roles + UserRole.PARTNER).distinct()
     } else user.roles
@@ -636,7 +920,7 @@ object WorkvayaRepository {
       serviceAreas = serviceAreas ?: user.serviceAreas
     )
     replaceUser(updated)
-    _currentUser.value = updated
+    publishCurrentUser(updated)
   }
 
   fun addRoleToCurrentUser(role: UserRole) {
@@ -727,7 +1011,11 @@ object WorkvayaRepository {
   }
 
   fun logout() {
-    _currentUser.value = null
+    hasExplicitWorkspaceSelection = false
+    _isDigitalIdAvailable.value = false
+    _contactPrivacy.value = com.example.data.remote.ContactPrivacyDto()
+    com.example.data.media.WorkvayaMediaManager.clearSessionAvatarState()
+    publishCurrentUser(null)
     _isDemoMode.value = false
     _users.value = emptyList()
     _listings.value = emptyList()
@@ -1178,11 +1466,5 @@ object WorkvayaRepository {
   fun postServiceRequirement(serviceRequired:String,expectedBudget:Double,preferredDate:String,preferredTime:String,location:String,additionalDetails:String):ServiceRequirement? {
     _marketplaceError.value = "Open Services Needed to post a requirement."
     return null
-  }
-  fun respondToRequirement(requirementId:String) {
-    marketScope.launch {
-      val result = marketAction { MarketplaceRemote.checked(it.respondMarketplaceRequirement(requirementId)) }
-      if(result.isSuccess) refreshMarketplace()
-    }
   }
 }

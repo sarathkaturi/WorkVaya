@@ -22,6 +22,8 @@ import com.example.ui.auth.AuthViewModel
 import com.example.ui.common.LanguageSelectorDialog
 import com.example.ui.common.LocationAndRadiusDialog
 import com.example.ui.common.WorkvayaCard
+import com.example.ui.common.formatIndianPhoneDisplay
+import kotlinx.coroutines.launch
 
 /**
  * Dedicated WORKVAYA Settings screen organized into:
@@ -98,7 +100,7 @@ fun SettingsScreen(
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("Account Security", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
           Text("Email: ${activeUser.email.ifBlank { "Not set" }}", style = MaterialTheme.typography.bodyMedium)
-          Text("Mobile: ${if (activeUser.phone.isNotBlank()) "+91 ${activeUser.phone}" else "Not set"}", style = MaterialTheme.typography.bodyMedium)
+          Text("Mobile: ${if (activeUser.phone.isNotBlank()) formatIndianPhoneDisplay(activeUser.phone) else "Not set"}", style = MaterialTheme.typography.bodyMedium)
           Text("Session protection is enforced server-side. Signing out clears your active session on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { showSecurity = false }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Close") }
@@ -117,14 +119,30 @@ fun SettingsScreen(
   }
 
   if (showPrivacy) {
+    val scope = rememberCoroutineScope()
     AlertDialog(
       onDismissRequest = { showPrivacy = false },
       title = { Text("Privacy Settings") },
       text = {
-        Text(
-          "Verification documents, service evidence photos, and private contact details are separated from public profiles and restricted to authorized participants only.",
-          style = MaterialTheme.typography.bodyMedium
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Text(
+            "Verification documents, service evidence photos, and private contact details are separated from public profiles and restricted to authorized participants only.",
+            style = MaterialTheme.typography.bodyMedium
+          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text("Allow public QR profile sharing", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Switch(
+              checked = activeUser.customerPublicOptIn,
+              onCheckedChange = { optIn ->
+                scope.launch { WorkvayaRepository.updateDigitalIdPrivacy(optIn) }
+              }
+            )
+          }
+        }
       },
       confirmButton = { Button(onClick = { showPrivacy = false }) { Text("Got it") } }
     )

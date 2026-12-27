@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.example.data.model.*
 import com.example.data.repository.WorkvayaRepository
@@ -7,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 class AuthViewModel : ViewModel() {
   val currentUser: StateFlow<User?> = WorkvayaRepository.currentUser
+  val activeWorkspace: StateFlow<WorkspaceMode> = WorkvayaRepository.activeWorkspace
+  val isDigitalIdAvailable: StateFlow<Boolean> = WorkvayaRepository.isDigitalIdAvailable
   val isDemoMode: StateFlow<Boolean> = WorkvayaRepository.isDemoMode
   val users: StateFlow<List<User>> = WorkvayaRepository.users
   val emailLogs: StateFlow<List<EmailLog>> = WorkvayaRepository.emailLogs
@@ -96,6 +99,7 @@ class AuthViewModel : ViewModel() {
 
   fun switchRole(role: UserRole) = WorkvayaRepository.switchRole(role)
   fun switchWorkspace(mode: WorkspaceMode): Boolean = WorkvayaRepository.switchWorkspace(mode)
+  fun persistWorkspaceSelection(context: Context) = WorkvayaRepository.persistWorkspaceSelectionAsync(context)
   fun activateWorkspace(
     mode: WorkspaceMode,
     headline: String = "",

@@ -68,6 +68,7 @@ fun BookingsListScreen(viewModel: AuthViewModel) {
                 Text("Date & Time: ${booking.date} at ${booking.time}", style = MaterialTheme.typography.bodySmall)
                 Text("₹${booking.amount}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
               }
+              com.example.ui.common.WorkVayaDirectPay(booking.id, booking.status.name)
               Text("Provider: ${booking.providerName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
               Text("Invoice: ${booking.invoiceNumber}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
 
@@ -85,13 +86,6 @@ fun BookingsListScreen(viewModel: AuthViewModel) {
               }
 
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                  onClick = { expandedBookingId = if (showPhotos) null else booking.id },
-                  modifier = Modifier.weight(1f).height(48.dp),
-                  shape = RoundedCornerShape(12.dp)
-                ) {
-                  Text(if (showPhotos) "Hide Photos" else "Add / View Photos")
-                }
                 if (booking.status == BookingStatus.ACCEPTED || booking.status == BookingStatus.SCHEDULED) {
                   Button(
                     onClick = { WorkvayaRepository.updateBookingStatus(booking.id, BookingStatus.CANCELLED) },
@@ -102,18 +96,6 @@ fun BookingsListScreen(viewModel: AuthViewModel) {
                     Text("Cancel")
                   }
                 }
-              }
-
-              if (showPhotos) {
-                WorkvayaMediaPicker(
-                  ownerUserId = activeUserId,
-                  entityRef = "booking:${booking.id}",
-                  purpose = MediaPurpose.BOOKING_REFERENCE,
-                  title = "Booking Reference Photos",
-                  subtitle = "Share photos with your provider to prepare accurately.",
-                  maxPhotos = 4,
-                  allowMultiple = true
-                )
               }
             }
           }

@@ -39,6 +39,17 @@ class WorkvayaCoreRulesTest {
     val initialId = reg.getOrThrow().id
     assertNotNull(initialId)
 
+    // Unapproved user starts as CUSTOMER and cannot switch to PARTNER until role is granted
+    WorkvayaRepository.switchRole(UserRole.PARTNER)
+    assertEquals(UserRole.CUSTOMER, WorkvayaRepository.currentUser.value?.activeRole)
+
+    // Once PARTNER role is attached/approved, switching between CUSTOMER and PARTNER preserves the same ID
+    WorkvayaRepository.addRoleToCurrentUser(UserRole.PARTNER)
+    assertEquals(UserRole.PARTNER, WorkvayaRepository.currentUser.value?.activeRole)
+    assertEquals(initialId, WorkvayaRepository.currentUser.value?.id)
+
+    WorkvayaRepository.switchRole(UserRole.CUSTOMER)
+    assertEquals(UserRole.CUSTOMER, WorkvayaRepository.currentUser.value?.activeRole)
     WorkvayaRepository.switchRole(UserRole.PARTNER)
     assertEquals(UserRole.PARTNER, WorkvayaRepository.currentUser.value?.activeRole)
     assertEquals(initialId, WorkvayaRepository.currentUser.value?.id)

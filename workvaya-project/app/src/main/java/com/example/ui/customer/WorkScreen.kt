@@ -182,6 +182,7 @@ fun WorkScreen(viewModel: AuthViewModel) {
                       }
                       StatusPill(b.status.label)
                     }
+                    com.example.ui.common.WorkVayaDirectPay(b.id, b.status.name)
                     BookingTimeline(status = b.status)
                     Text("Address: ${b.address}", style = MaterialTheme.typography.bodySmall)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -192,6 +193,7 @@ fun WorkScreen(viewModel: AuthViewModel) {
                         Text(if (b.isQuotationRequest) "Quote" else "Invoice")
                       }
                     }
+                    BookingContactActionsRow(booking = b, isWorkerView = false)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                       if (b.status == BookingStatus.COMPLETED && b.reviewRating == null) {
                         Button(

@@ -127,6 +127,13 @@ class WorkvayaApiContractTest {
   @Test
   fun auth_rbac_andIdempotency_areEnforcedOverHttp() = runTest {
     val api = WorkvayaApiClient.buildService(baseUrl)
+    // Eagerly validate every method signature on WorkvayaApiService against Retrofit
+    retrofit2.Retrofit.Builder()
+      .baseUrl(baseUrl)
+      .addConverterFactory(retrofit2.converter.moshi.MoshiConverterFactory.create(com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build()))
+      .validateEagerly(true)
+      .build()
+      .create(WorkvayaApiService::class.java)
 
     // Unauthenticated checkout must fail with 401
     val unauth = api.checkoutCart("idem-unauth", CartCheckoutRequestDto("addr_1", "500081", null, listOf(CartLineDto("o_g1", "Std", 1))))
@@ -170,7 +177,52 @@ class WorkvayaApiContractTest {
     assertFalse("Wrong signature must fail HMAC verification", WebhookSignatureVerifier.verifySignature(payload, "deadbeef", secret))
 
     val api = WorkvayaApiClient.buildService(baseUrl)
+    // Eagerly validate every method signature on WorkvayaApiService against Retrofit
+    retrofit2.Retrofit.Builder()
+      .baseUrl(baseUrl)
+      .addConverterFactory(retrofit2.converter.moshi.MoshiConverterFactory.create(com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build()))
+      .validateEagerly(true)
+      .build()
+      .create(WorkvayaApiService::class.java)
     assertEquals(200, api.verifyPayment(PaymentVerifyRequestDto("TXN-HTTP-01", "ord_1", "pay_1", "sig_valid_hmac")).code())
     assertEquals(400, api.verifyPayment(PaymentVerifyRequestDto("TXN-HTTP-01", "ord_1", "pay_1", "sig_bad")).code())
+  }
+  @Test
+  fun marketplaceBodiesReachRetrofitWithoutJavaWildcards() = runTest {
+    val requests = java.util.concurrent.LinkedBlockingQueue<Pair<String, String>>()
+    server.createContext("/api/v1/") { exchange ->
+      requests.add(exchange.requestURI.path to exchange.requestBody.bufferedReader().use { it.readText() })
+      exchange.sendResponseHeaders(204, -1)
+      exchange.close()
+    }
+    val api = WorkvayaApiClient.buildService(baseUrl)
+    // Eagerly validate every method signature on WorkvayaApiService against Retrofit
+    retrofit2.Retrofit.Builder()
+      .baseUrl(baseUrl)
+      .addConverterFactory(retrofit2.converter.moshi.MoshiConverterFactory.create(com.squareup.moshi.Moshi.Builder().addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory()).build()))
+      .validateEagerly(true)
+      .build()
+      .create(WorkvayaApiService::class.java)
+    assertEquals(204, api.syncMarketplaceProfile(mapOf(
+      "enableProvider" to true, "skills" to listOf("AC repair")
+    )).code())
+    assertEquals(204, api.createService(mapOf(
+      "title" to "AC repair", "price" to 400, "mediaIds" to listOf("img1")
+    )).code())
+    assertEquals(204, api.postServiceRequirement(mapOf("expectedBudget" to 400)).code())
+    assertEquals(204, api.requestMarketplaceBooking(mapOf("serviceId" to "s1")).code())
+    assertEquals(204, api.createPaymentOrder(mapOf("amount" to 400)).code())
+    assertEquals(204, api.editRequest("r1",mapOf("cancel" to true)).code())
+    assertEquals(204, api.respondMarketplaceRequirement("r1",mapOf("offeredPrice" to 350)).code())
+    assertEquals(204, api.withdrawQuote("r1").code())
+    assertEquals(204, api.confirmQuote("r1",mapOf("quoteId" to "q1")).code())
+    val captured = requests.toList()
+    assertEquals(listOf("services/profile", "services", "services/requirements", "bookings", "payments/order",
+      "services/requirements/r1","services/requirements/r1/respond","services/requirements/r1/respond",
+      "services/requirements/r1/confirm"),
+      captured.map { it.first.removePrefix("/api/v1/") })
+    assertTrue(captured[0].second.contains(""""enableProvider":true"""))
+    assertTrue(captured[0].second.contains(""""skills":["AC repair"]"""))
+    assertTrue(captured[1].second.contains(""""mediaIds":["img1"]"""))
   }
 }

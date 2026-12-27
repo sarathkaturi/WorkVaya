@@ -100,6 +100,24 @@ interface WorkvayaApiService {
     @Path("mediaId") mediaId: String
   ): Response<MediaDeleteResponseDto>
 
+  @PATCH("media/{mediaId}/visibility")
+  suspend fun updateMediaVisibility(
+    @Path("mediaId") mediaId: String,
+    @Body request: Map<String, Boolean>
+  ): Response<Map<String, String>>
+
+  @GET("digital-id/me")
+  suspend fun getMyDigitalId(): Response<DigitalIdMeDto>
+
+  @POST("digital-id/regenerate-token")
+  suspend fun regenerateDigitalIdToken(): Response<DigitalIdTokenDto>
+
+  @POST("digital-id/revoke")
+  suspend fun revokeDigitalIdToken(): Response<Map<String, Boolean>>
+
+  @PATCH("digital-id/privacy")
+  suspend fun updateDigitalIdPrivacy(@Body request: Map<String, Boolean>): Response<Map<String, Boolean>>
+
   @PATCH("users/me/avatar")
   suspend fun updateProfilePhoto(
     @Body request: UpdateProfilePhotoRequestDto
@@ -123,7 +141,7 @@ interface WorkvayaApiService {
   suspend fun resetPassword(@Body request: ResetPasswordRequestDto): Response<ResetPasswordResponseDto>
 
   @POST("auth/password/change")
-  suspend fun changePassword(@Body request: ChangePasswordRequestDto): Response<Map<String, Any>>
+  suspend fun changePassword(@Body request: ChangePasswordRequestDto): Response<Map<String, @JvmSuppressWildcards Any>>
 
   @GET("notifications")
   suspend fun getNotifications(@Query("limit") limit: Int = 50): Response<NotificationListResponseDto>
@@ -149,13 +167,13 @@ interface WorkvayaApiService {
   suspend fun getServices(): Response<List<ServiceListing>>
 
   @POST("services")
-  suspend fun createService(@Body request: Map<String, Any>): Response<ServiceListing>
+  suspend fun createService(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<ServiceListing>
 
   @GET("services/requirements")
   suspend fun getServiceRequirements(): Response<List<ServiceRequirement>>
 
   @POST("services/requirements")
-  suspend fun postServiceRequirement(@Body request: Map<String, Any>): Response<ServiceRequirement>
+  suspend fun postServiceRequirement(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<ServiceRequirement>
 
   @GET("bookings")
   suspend fun getBookings(): Response<List<Booking>>
@@ -164,18 +182,37 @@ interface WorkvayaApiService {
   suspend fun updateBookingStatus(@Path("id") id: String, @Body request: Map<String, String>): Response<Booking>
 
   @POST("payments/order")
-  suspend fun createPaymentOrder(@Body request: Map<String, Any>): Response<PaymentOrderResponseDto>
+  suspend fun createPaymentOrder(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<PaymentOrderResponseDto>
 
   @POST("services/profile")
-  suspend fun syncMarketplaceProfile(@Body request: Map<String, Any>): Response<MarketplaceIdentityDto>
+  suspend fun syncMarketplaceProfile(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<MarketplaceIdentityDto>
   @POST("bookings")
-  suspend fun requestMarketplaceBooking(@Body request: Map<String, Any>): Response<Booking>
+  suspend fun requestMarketplaceBooking(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<Booking>
   @POST("services/requirements/{id}/respond")
-  suspend fun respondMarketplaceRequirement(@Path("id") id: String): Response<Map<String, Boolean>>
+  suspend fun respondMarketplaceRequirement(@Path("id") id: String,
+    @Body request: Map<String, @JvmSuppressWildcards Any>): Response<Map<String, Boolean>>
+  @DELETE("services/requirements/{id}/respond")
+  suspend fun withdrawQuote(@Path("id") id:String): Response<Map<String, Boolean>>
+  @PATCH("services/requirements/{id}")
+  suspend fun editRequest(@Path("id") id:String,
+    @Body request: Map<String, @JvmSuppressWildcards Any>): Response<Map<String, Boolean>>
+  @POST("services/requirements/{id}/confirm")
+  suspend fun confirmQuote(@Path("id") id:String, @Body request: Map<String,String>):Response<Booking>
+  @GET("services/requirements/{id}/photos/{photo}")
+  suspend fun requestPhoto(@Path("id") id:String, @Path("photo") photo:String):Response<okhttp3.ResponseBody>
   @GET("services/public-profile/{id}")
   suspend fun marketplacePublicProfile(@Path("id") id: String): Response<MarketplacePublicProfileDto>
   @GET("marketplace/notifications")
   suspend fun marketplaceNotifications(): Response<List<MarketplaceNotificationDto>>
+
+  @GET("me/contact")
+  suspend fun getMyContact(): Response<ContactPrivacyDto>
+
+  @PATCH("me/contact")
+  suspend fun updateMyContact(@Body request: Map<String, @JvmSuppressWildcards Any>): Response<ContactPrivacyDto>
+
+  @GET("bookings/{id}/contact")
+  suspend fun getBookingContact(@Path("id") id: String): Response<BookingContactDto>
 }
 
 

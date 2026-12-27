@@ -22,10 +22,11 @@ fun ProviderMainScreen(
   authViewModel: AuthViewModel,
   onLogout: () -> Unit
 ) {
+  val activeWorkspace by authViewModel.activeWorkspace.collectAsState()
   val isDemoMode by authViewModel.isDemoMode.collectAsState()
-  var selectedTab by remember { mutableIntStateOf(0) }
-  var showNotifications by remember { mutableStateOf(false) }
-  var showSettings by remember { mutableStateOf(false) }
+  var selectedTab by remember(activeWorkspace) { mutableIntStateOf(0) }
+  var showNotifications by remember(activeWorkspace) { mutableStateOf(false) }
+  var showSettings by remember(activeWorkspace) { mutableStateOf(false) }
 
   val items = listOf("Dashboard", "Requests", "Services", "Earnings", "Profile")
   val activeIcons = listOf(Icons.Filled.Dashboard, Icons.Filled.Assignment, Icons.Filled.HomeRepairService, Icons.Filled.AccountBalanceWallet, Icons.Filled.Person)
@@ -54,7 +55,7 @@ fun ProviderMainScreen(
       val marketError by WorkvayaRepository.marketplaceError.collectAsState()
       marketError?.let { message ->
         Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-          Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp))
+          Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.statusBarsPadding().padding(10.dp))
         }
       }
 

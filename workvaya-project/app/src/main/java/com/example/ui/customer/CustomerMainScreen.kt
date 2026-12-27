@@ -30,18 +30,19 @@ fun CustomerMainScreen(
   onLogout: () -> Unit
 ) {
   val user by authViewModel.currentUser.collectAsState()
+  val activeWorkspace by authViewModel.activeWorkspace.collectAsState()
   val isDemoMode by authViewModel.isDemoMode.collectAsState()
   val strings = AppStrings.forLanguage(user?.language ?: AppLanguage.EN)
   val cartItems by SuperAppOperations.cartItems.collectAsState()
   val cartQty = cartItems.sumOf { it.quantity }
 
-  var selectedTab by remember { mutableIntStateOf(0) }
-  var exploreInitialQuery by remember { mutableStateOf("") }
-  var selectedCategoryId by remember { mutableStateOf<String?>(null) }
-  var showCart by remember { mutableStateOf(false) }
-  var showOpsCenter by remember { mutableStateOf(false) }
-  var showNotificationsScreen by remember { mutableStateOf(false) }
-  var showSettingsScreen by remember { mutableStateOf(false) }
+  var selectedTab by remember(activeWorkspace) { mutableIntStateOf(0) }
+  var exploreInitialQuery by remember(activeWorkspace) { mutableStateOf("") }
+  var selectedCategoryId by remember(activeWorkspace) { mutableStateOf<String?>(null) }
+  var showCart by remember(activeWorkspace) { mutableStateOf(false) }
+  var showOpsCenter by remember(activeWorkspace) { mutableStateOf(false) }
+  var showNotificationsScreen by remember(activeWorkspace) { mutableStateOf(false) }
+  var showSettingsScreen by remember(activeWorkspace) { mutableStateOf(false) }
 
   val labels = listOf(strings.tabHome, strings.tabServices, strings.tabProfile)
   val activeIcons = listOf(Icons.Filled.Home, Icons.Filled.Build, Icons.Filled.Person)
@@ -76,7 +77,7 @@ fun CustomerMainScreen(
       val marketError by WorkvayaRepository.marketplaceError.collectAsState()
       marketError?.let { message ->
         Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-          Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(10.dp))
+          Text(message, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.statusBarsPadding().padding(10.dp))
         }
       }
 

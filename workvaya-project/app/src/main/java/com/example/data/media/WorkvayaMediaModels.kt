@@ -21,7 +21,7 @@ enum class MediaPurpose(
   VEHICLE_CONDITION("VEHICLE_CONDITION", "Vehicle & Condition Photo", MediaVisibility.SCOPED_TRANSACTION, 10L * 1024 * 1024, 4, 365, true),
   PROPERTY_TRAVEL("PROPERTY_TRAVEL", "Property / Stay Photo", MediaVisibility.PUBLIC_PROFILE, 10L * 1024 * 1024, 6, 1825, true),
   WORKPLACE_JOB("WORKPLACE_JOB", "Employer / Workplace Photo", MediaVisibility.PUBLIC_PROFILE, 8L * 1024 * 1024, 4, 1095, true),
-  PORTFOLIO_ITEM("PORTFOLIO_ITEM", "Portfolio / Project Sample", MediaVisibility.PUBLIC_PROFILE, 10L * 1024 * 1024, 6, 1825, true),
+  PORTFOLIO_ITEM("PORTFOLIO_ITEM", "Portfolio / Project Sample", MediaVisibility.PRIVATE_EVIDENCE, 10L * 1024 * 1024, 6, 1825, true),
   COURSE_MATERIAL("COURSE_MATERIAL", "Tutor / Learning Material", MediaVisibility.PUBLIC_PROFILE, 10L * 1024 * 1024, 4, 1825, true),
   VENUE_EVENT("VENUE_EVENT", "Venue / Event Photo", MediaVisibility.PUBLIC_PROFILE, 10L * 1024 * 1024, 6, 1095, true),
   SERVICE_BEFORE("SERVICE_BEFORE", "Before Work Photo", MediaVisibility.SCOPED_TRANSACTION, 10L * 1024 * 1024, 4, 730, true),
@@ -83,7 +83,7 @@ data class MediaAttachment(
   val createdAtMs: Long = System.currentTimeMillis()
 ) {
   val isLockedForRetention: Boolean
-    get() = visibility == MediaVisibility.PRIVATE_EVIDENCE && uploadState == MediaUploadState.UPLOADED
+    get() = purpose !in listOf(MediaPurpose.PORTFOLIO_ITEM, MediaPurpose.PROFILE_AVATAR) && visibility == MediaVisibility.PRIVATE_EVIDENCE && uploadState == MediaUploadState.UPLOADED
 }
 
 object MediaValidationRules {

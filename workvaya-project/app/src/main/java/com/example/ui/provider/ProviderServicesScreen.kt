@@ -2,6 +2,8 @@ package com.example.ui.provider
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -22,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import com.example.data.media.MediaPurpose
+import com.example.data.media.MediaVisibility
+import com.example.data.media.MediaUploadState
+import com.example.data.media.WorkvayaMediaManager
 import com.example.data.model.ServiceCategory
 import com.example.data.repository.WorkvayaRepository
 import com.example.ui.auth.AuthViewModel
@@ -44,18 +49,34 @@ fun ProviderServicesScreen(viewModel: AuthViewModel) {
 
   if (showAddDialog) {
     var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
     var priceText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(com.example.data.model.ServiceCategory.HOME_SERVICES) }
     var expandedCategory by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var processingPhotos by remember { mutableStateOf(false) }
+    val draftEntityRef = remember { "service_draft:${java.util.UUID.randomUUID()}" }
+    val attachments by WorkvayaMediaManager.attachments.collectAsState()
+    val photos = attachments.filter { it.entityRef == draftEntityRef && it.purpose == MediaPurpose.PRODUCT_LISTING }
+    val photoWarning = when {
+      processingPhotos || photos.any { it.uploadState == MediaUploadState.UPLOADING } ->
+        "Wait for your photos to finish uploading."
+      photos.any { it.uploadState != MediaUploadState.UPLOADED || it.remoteMediaId.isNullOrBlank() } ->
+        "Photo upload incomplete. Retry the upload or remove the photo to continue."
+      photos.any { it.visibility != MediaVisibility.PUBLIC_PROFILE } ->
+        "Only public photos can appear on a service. Remove private photos or change their visibility."
+      else -> null
+    }
+    val serviceMediaIds = photos.mapNotNull { it.remoteMediaId }
+    val activeUserId = WorkvayaRepository.currentUser.collectAsState().value?.id ?: "u_provider"
     val scope = rememberCoroutineScope()
 
     Dialog(onDismissRequest = { showAddDialog = false }) {
       Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(
-          modifier = Modifier.padding(20.dp),
+          modifier = Modifier.padding(20.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
           Text("Publish Service", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -67,6 +88,7 @@ fun ProviderServicesScreen(viewModel: AuthViewModel) {
             shape = RoundedCornerShape(12.dp),
             singleLine = true
           )
+          OutlinedTextField(description,{description=it.take(500)},label={Text("Service description")},modifier=Modifier.fillMaxWidth())
           OutlinedTextField(
             value = priceText,
             onValueChange = { priceText = it.filter { ch -> ch.isDigit() || ch == '.' } },
@@ -99,7 +121,7 @@ fun ProviderServicesScreen(viewModel: AuthViewModel) {
               onClick = {
                 busy = true
                 scope.launch {
-                  val result = WorkvayaRepository.publishService(title, priceText.toDoubleOrNull() ?: 0.0, durationText, category)
+                  val result = WorkvayaRepository.publishService(title, priceText.toDoubleOrNull() ?: 0.0, durationText, category, emptyList(), description)
                   busy = false
                   if (result.isSuccess) showAddDialog = false
                   else error = result.exceptionOrNull()?.message ?: "Unable to publish service."
@@ -163,18 +185,6 @@ fun ProviderServicesScreen(viewModel: AuthViewModel) {
           items(myListings, key = { it.id }) { listing ->
             WorkvayaCard(modifier = Modifier.fillMaxWidth()) {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (listing.photoPaths.isNotEmpty()) {
-                  LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listing.photoPaths) { path ->
-                      AsyncImage(
-                        model = File(path),
-                        contentDescription = "${listing.title} photograph",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(width = 100.dp, height = 74.dp).clip(RoundedCornerShape(10.dp))
-                      )
-                    }
-                  }
-                }
                 Text(listing.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Text(listing.category.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
