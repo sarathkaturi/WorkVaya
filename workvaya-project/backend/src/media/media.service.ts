@@ -227,13 +227,28 @@ export class MediaService {
     };
   }
 
-  async readSignedBinary(mediaId: string, variant: string, exp: string, sig: string) {
+  async readSignedBinary(
+    mediaId: string,
+    variant: string,
+    exp: string,
+    sig: string,
+    actor?: AuthPrincipal,
+  ) {
     if (!this.storage.verifySignedDownloadToken(mediaId, variant, exp, sig)) {
       throw new ForbiddenException('Signed media link is invalid or expired.');
     }
     const asset = await this.prisma.mediaAsset.findUnique({ where: { id: mediaId } });
-    if (!asset || asset.status === MediaStatus.DELETED) {
+    if (!asset || asset.status !== MediaStatus.ACTIVE) {
       throw new NotFoundException('Media asset not found.');
+    }
+    if (asset.visibility !== MediaVisibility.PUBLIC_PROFILE) {
+      if (!actor) {
+        throw new ForbiddenException('This photograph is private and no longer publicly accessible.');
+      }
+      const isStaff = actor.accountType === AccountType.PLATFORM_STAFF;
+      if (!this.canReadAsset(actor, asset, isStaff)) {
+        throw new ForbiddenException('You are not authorized to access this private photograph.');
+      }
     }
     const key =
       variant === 'thumb'
@@ -261,6 +276,7 @@ export class MediaService {
     // Enforce retention policy for locked dispute/evidence assets
     if (
       asset.visibility === MediaVisibility.PRIVATE_EVIDENCE &&
+      !['PROFILE_AVATAR','PORTFOLIO_ITEM'].includes(asset.purpose) &&
       asset.retentionUntil &&
       asset.retentionUntil.getTime() > Date.now() &&
       !isStaff
@@ -279,7 +295,7 @@ export class MediaService {
     if (asset.purpose === MediaPurpose.PROFILE_AVATAR) {
       await this.prisma.user.updateMany({
         where: { id: asset.ownerId, avatarMediaId: asset.id },
-        data: { avatarMediaId: null },
+        data: { avatarMediaId: null, providerEnabled: false },
       });
     }
 
@@ -295,11 +311,47 @@ export class MediaService {
     return { mediaId: asset.id, deleted: true, auditLogId: audit.id };
   }
 
+  async updateVisibility(actor: AuthPrincipal, mediaId: string, isPublic: boolean) {
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id: mediaId } });
+    if (!asset || asset.status === MediaStatus.DELETED) {
+      throw new NotFoundException('Media asset not found.');
+    }
+    if (asset.ownerId !== actor.userId) {
+      throw new ForbiddenException('Only the owner may change photo visibility.');
+    }
+    if (
+      asset.purpose === MediaPurpose.VERIFICATION_DOC ||
+      asset.purpose === MediaPurpose.HEALTHCARE_PRIVATE ||
+      asset.visibility === MediaVisibility.RESTRICTED_DOCUMENT ||
+      asset.visibility === MediaVisibility.RESTRICTED_HEALTHCARE
+    ) {
+      throw new ForbiddenException('Private verification and healthcare documents can never be made public.');
+    }
+    if (isPublic && !['PROFILE_AVATAR','PRODUCT_LISTING','WORK_COMPLETION','PORTFOLIO_ITEM'].includes(asset.purpose))
+      throw new ForbiddenException('This type of attachment must remain private.');
+    const nextVisibility = isPublic ? MediaVisibility.PUBLIC_PROFILE : MediaVisibility.PRIVATE_EVIDENCE;
+    const updated = await this.prisma.mediaAsset.update({
+      where: { id: asset.id },
+      data: { visibility: nextVisibility },
+    });
+    if (asset.purpose === MediaPurpose.PROFILE_AVATAR && !isPublic) {
+      await this.prisma.user.updateMany({
+        where: { id: actor.userId, avatarMediaId: asset.id },
+        data: { providerEnabled: false },
+      });
+    }
+    return { mediaId: updated.id, visibility: updated.visibility };
+  }
+
   async updateProfileAvatar(actor: AuthPrincipal, mediaId: string | null) {
     if (!mediaId) {
-      await this.prisma.user.update({
-        where: { id: actor.userId },
-        data: { avatarMediaId: null },
+      await this.prisma.$transaction(async tx => {
+        const owner=await tx.user.findUniqueOrThrow({where:{id:actor.userId}});
+        if(owner.avatarMediaId) await tx.mediaAsset.updateMany({
+          where:{id:owner.avatarMediaId,ownerId:owner.id,purpose:'PROFILE_AVATAR',status:'ACTIVE'},
+          data:{visibility:'PRIVATE_EVIDENCE'}
+        });
+        await tx.user.update({where:{id:owner.id},data:{avatarMediaId:null,providerEnabled:false}});
       });
       return { status: 'cleared' };
     }
@@ -307,7 +359,7 @@ export class MediaService {
     if (!asset || asset.ownerId !== actor.userId || asset.status !== MediaStatus.ACTIVE) {
       throw new ForbiddenException('Invalid profile photo reference.');
     }
-    if (asset.visibility !== MediaVisibility.PUBLIC_PROFILE) {
+    if (asset.purpose !== MediaPurpose.PROFILE_AVATAR || asset.visibility !== MediaVisibility.PUBLIC_PROFILE) {
       throw new BadRequestException('Private evidence or sensitive images cannot be set as a public profile photo.');
     }
     await this.prisma.user.update({

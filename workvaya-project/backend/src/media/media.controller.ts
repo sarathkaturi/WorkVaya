@@ -5,11 +5,13 @@ import {
   Delete,
   Get,
   Headers,
+  Optional,
   Param,
   Patch,
   Post,
   Query,
   Res,
+  ServiceUnavailableException,
   UnauthorizedException,
   UploadedFile,
   UseInterceptors,
@@ -18,8 +20,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AccountType, MediaPurpose, MediaVisibility } from '@prisma/client';
 import { Response } from 'express';
-import { PrismaService } from '../prisma/prisma.service';
 import { createHash } from 'crypto';
+import { MarketplaceAuth } from '../marketplace/marketplace-auth';
+import { PrismaService } from '../prisma/prisma.service';
 import { AuthPrincipal, MediaService } from './media.service';
 
 @ApiTags('media')
@@ -28,14 +31,29 @@ export class MediaController {
   constructor(
     private readonly mediaService: MediaService,
     private readonly prisma: PrismaService,
+    @Optional() private readonly marketplaceAuth?: MarketplaceAuth,
   ) {}
 
   private async resolvePrincipal(authHeader?: string): Promise<AuthPrincipal> {
+    if (process.env.MEDIA_ENABLED !== 'true') {
+      throw new ServiceUnavailableException('Media storage is disabled in WorkVaya V1.');
+    }
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException('Missing Bearer session token.');
     }
     const token = authHeader.slice('Bearer '.length).trim();
     if (!token) throw new UnauthorizedException('Invalid session token.');
+
+    // Firebase ID tokens are 3-part JWTs authenticated via MarketplaceAuth.
+    if (token.split('.').length === 3 && this.marketplaceAuth) {
+      const user = await this.marketplaceAuth.user(authHeader);
+      return {
+        userId: user.id,
+        accountType: user.accountType as AccountType,
+        staffProfile: user.staffProfile,
+      };
+    }
+
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const session = await this.prisma.userSession.findUnique({
       where: { tokenHash },
@@ -128,19 +146,36 @@ export class MediaController {
   }
 
   @Get('media/:mediaId/download')
-  @ApiOperation({ summary: 'Stream private image using verified short-lived HMAC signed link' })
+  @ApiOperation({ summary: 'Stream media using verified short-lived HMAC signed link (enforces public/private visibility)' })
   async downloadSigned(
     @Param('mediaId') mediaId: string,
     @Query('variant') variant = 'optimized',
     @Query('exp') exp = '',
     @Query('sig') sig = '',
+    @Headers('authorization') authHeader: string | undefined,
     @Res() res: Response,
   ) {
-    const { buffer, mimeType } = await this.mediaService.readSignedBinary(mediaId, variant, exp, sig);
+    if (process.env.MEDIA_ENABLED !== 'true') {
+      throw new ServiceUnavailableException('Media storage is disabled in WorkVaya V1.');
+    }
+    const actor = authHeader ? await this.resolvePrincipal(authHeader) : undefined;
+    const { buffer, mimeType } = await this.mediaService.readSignedBinary(mediaId, variant, exp, sig, actor);
     res.setHeader('Content-Type', mimeType);
-    res.setHeader('Cache-Control', 'private, max-age=120');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buffer);
+  }
+
+  @Patch('media/:mediaId/visibility')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Toggle public visibility of an owned recent work proof photo' })
+  async updateVisibility(
+    @Headers('authorization') authHeader: string | undefined,
+    @Param('mediaId') mediaId: string,
+    @Body('isPublic') isPublic: boolean,
+  ) {
+    const actor = await this.resolvePrincipal(authHeader);
+    return this.mediaService.updateVisibility(actor, mediaId, Boolean(isPublic));
   }
 
   @Delete('media/:mediaId')

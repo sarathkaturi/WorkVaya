@@ -14,13 +14,15 @@ const { HealthController } = require('../dist/health/health.controller');
 const { AuthController } = require('../dist/auth/auth.controller');
 const { CategoriesController } = require('../dist/categories/categories.controller');
 const { MediaModule } = require('../dist/media/media.module');
+const { hashPasswordScrypt } = require('../dist/common/auth-session.util');
 
 /**
  * In-memory Prisma substitute used ONLY because Docker/PostgreSQL are not installed
  * in this Android build container. Exercises the ACTUAL compiled NestJS controllers,
  * pipes, services, Multer interceptor, PrivateStorageService on real disk, and HTTP stack.
  */
-function createInMemoryPrisma() {
+async function createInMemoryPrisma() {
+  const fixturePasswordHash = await hashPasswordScrypt('TestFixturePass#2026');
   const users = new Map([
     [
       'cust_a',
@@ -35,6 +37,7 @@ function createInMemoryPrisma() {
         staffProfile: null,
         isSuspended: false,
         avatarMediaId: null,
+        passwordHash: fixturePasswordHash,
       },
     ],
     [
@@ -50,6 +53,7 @@ function createInMemoryPrisma() {
         staffProfile: null,
         isSuspended: false,
         avatarMediaId: null,
+        passwordHash: fixturePasswordHash,
       },
     ],
     [
@@ -65,6 +69,7 @@ function createInMemoryPrisma() {
         staffProfile: null,
         isSuspended: false,
         avatarMediaId: null,
+        passwordHash: fixturePasswordHash,
       },
     ],
     [
@@ -80,6 +85,7 @@ function createInMemoryPrisma() {
         staffProfile: 'Support',
         isSuspended: false,
         avatarMediaId: null,
+        passwordHash: fixturePasswordHash,
       },
     ],
     [
@@ -95,6 +101,7 @@ function createInMemoryPrisma() {
         staffProfile: 'Super Admin',
         isSuspended: false,
         avatarMediaId: null,
+        passwordHash: fixturePasswordHash,
       },
     ],
   ]);
@@ -212,11 +219,11 @@ function makeJpegBytes(seed = 1) {
   ]);
 }
 
-async function login(baseUrl, email) {
+async function login(baseUrl, email, password = 'TestFixturePass#2026') {
   const res = await fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier: email, channel: 'EMAIL' }),
+    body: JSON.stringify({ identifier: email, channel: 'EMAIL', password }),
   });
   assert.equal(res.status, 201);
   return res.json();
@@ -236,11 +243,12 @@ async function uploadPhoto(baseUrl, token, bytes, filename, fields, idemKey) {
 
 test('NestJS live HTTP end-to-end media & security contract (in-memory DB stub + real disk private storage)', async () => {
   const tmpStorage = await fs.mkdtemp(path.join(os.tmpdir(), 'wvy-nestjs-e2e-'));
+  process.env.MEDIA_ENABLED = 'true';
   process.env.MEDIA_STORAGE_ROOT = tmpStorage;
   process.env.MEDIA_SIGNING_SECRET = crypto.randomBytes(32).toString('hex');
   process.env.MEDIA_SIGNED_URL_TTL_SEC = '120';
 
-  const prismaStub = createInMemoryPrisma();
+  const prismaStub = await createInMemoryPrisma();
   const moduleRef = await Test.createTestingModule({
     imports: [MediaModule],
     controllers: [HealthController, AuthController, CategoriesController],

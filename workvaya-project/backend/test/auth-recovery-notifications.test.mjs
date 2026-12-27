@@ -12,6 +12,7 @@ const { ValidationPipe } = require('@nestjs/common');
 const { PrismaService } = require('../dist/prisma/prisma.service');
 const { AuthController } = require('../dist/auth/auth.controller');
 const { MediaModule } = require('../dist/media/media.module');
+const { hashPasswordScrypt } = require('../dist/common/auth-session.util');
 const { NotificationLogsModule } = require('../dist/notification-logs/notification-logs.module');
 const { NotificationPreferencesModule } = require('../dist/notification-preferences/notification-preferences.module');
 const { EmailModule } = require('../dist/email/email.module');
@@ -41,7 +42,8 @@ function sortByDesc(items, field) {
   return [...items].sort((a, b) => new Date(b[field]).getTime() - new Date(a[field]).getTime());
 }
 
-function createRecoveryPrismaStub() {
+async function createRecoveryPrismaStub() {
+  const fixturePasswordHash = await hashPasswordScrypt('TestFixturePass#2026');
   const users = new Map([
     [
       'cust_a',
@@ -51,7 +53,7 @@ function createRecoveryPrismaStub() {
         name: 'Rahul Sharma',
         email: 'rahul.sharma@workvaya.in',
         phone: '+919876543210',
-        passwordHash: null,
+        passwordHash: fixturePasswordHash,
         accountType: 'CUSTOMER',
         partnerCapabilities: [],
         staffProfile: null,
@@ -70,7 +72,7 @@ function createRecoveryPrismaStub() {
         name: 'Ananya Customer',
         email: 'ananya.cust@workvaya.in',
         phone: '+919845098450',
-        passwordHash: null,
+        passwordHash: fixturePasswordHash,
         accountType: 'CUSTOMER',
         partnerCapabilities: [],
         staffProfile: null,
@@ -89,7 +91,7 @@ function createRecoveryPrismaStub() {
         name: 'Priya Verma Services',
         email: 'priya.verma@workvaya.in',
         phone: '+919123456789',
-        passwordHash: null,
+        passwordHash: fixturePasswordHash,
         accountType: 'PARTNER',
         partnerCapabilities: ['Service Provider'],
         staffProfile: null,
@@ -108,7 +110,7 @@ function createRecoveryPrismaStub() {
         name: 'Super Admin',
         email: 'admin@workvaya.in',
         phone: '+919000000000',
-        passwordHash: null,
+        passwordHash: fixturePasswordHash,
         accountType: 'PLATFORM_STAFF',
         partnerCapabilities: [],
         staffProfile: 'Super Admin',
@@ -316,7 +318,7 @@ function extractResetToken(text) {
   return match ? match[1] : null;
 }
 
-async function login(baseUrl, identifier, channel = 'EMAIL', password) {
+async function login(baseUrl, identifier, channel = 'EMAIL', password = 'TestFixturePass#2026') {
   const body = { identifier, channel };
   if (password !== undefined) body.password = password;
   return fetch(`${baseUrl}/auth/login`, {
@@ -328,6 +330,7 @@ async function login(baseUrl, identifier, channel = 'EMAIL', password) {
 
 test('Account recovery, OTP, password reset, session revocation, preferences & 8-event notification matrix', async () => {
   const tmpStorage = await fs.mkdtemp(path.join(os.tmpdir(), 'wvy-recovery-e2e-'));
+  process.env.MEDIA_ENABLED = 'true';
   process.env.MEDIA_STORAGE_ROOT = tmpStorage;
   process.env.OTP_HASH_SECRET = crypto.randomBytes(32).toString('hex');
   process.env.OTP_RESEND_COOLDOWN_SEC = '0';
@@ -359,7 +362,7 @@ test('Account recovery, OTP, password reset, session revocation, preferences & 8
     },
   };
 
-  const prismaStub = createRecoveryPrismaStub();
+  const prismaStub = await createRecoveryPrismaStub();
   const moduleRef = await Test.createTestingModule({
     imports: [
       MediaModule,

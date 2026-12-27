@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -24,8 +24,10 @@ export class PrivateStorageService {
   private readonly bucket: string | null;
   private readonly s3Client: S3Client | null;
   private readonly mode: 's3_compatible' | 'local_private';
+  private readonly isProduction: boolean;
 
   constructor() {
+    this.isProduction = process.env.NODE_ENV === 'production';
     this.baseDir = path.resolve(process.env.MEDIA_STORAGE_ROOT || path.join(process.cwd(), '.private-media'));
     this.signingSecret = process.env.MEDIA_SIGNING_SECRET || randomBytes(32).toString('hex');
     this.signedUrlTtlSec = Number(process.env.MEDIA_SIGNED_URL_TTL_SEC || 300);
@@ -91,6 +93,9 @@ export class PrivateStorageService {
         return { mode: this.mode, writable: false, bucketConfigured: true };
       }
     }
+    if (this.isProduction) {
+      return { mode: 's3_unconfigured', writable: false, bucketConfigured: false };
+    }
     try {
       await fs.mkdir(this.baseDir, { recursive: true });
       const probeFile = path.join(this.baseDir, '.readiness-probe');
@@ -105,16 +110,21 @@ export class PrivateStorageService {
   async putObject(storageKey: string, data: Buffer): Promise<void> {
     const cleanKey = this.sanitizeKey(storageKey);
     if (this.s3Client && this.bucket) {
-      await this.s3Client.send(
-        new PutObjectCommand({
-          Bucket: this.bucket,
-          Key: cleanKey,
-          Body: data,
-          ACL: undefined, // Never set public-read ACL on private bucket objects.
-          ServerSideEncryption: process.env.MEDIA_S3_SSE === 'AES256' ? 'AES256' : undefined,
-        }),
-      );
-      return;
+      try {
+        await this.s3Client.send(
+          new PutObjectCommand({
+            Bucket: this.bucket,
+            Key: cleanKey,
+            Body: data,
+          }),
+        );
+        return;
+      } catch {
+        throw new ServiceUnavailableException('Cloud media storage is temporarily unavailable.');
+      }
+    }
+    if (this.isProduction) {
+      throw new ServiceUnavailableException('Cloud media storage is not configured in production.');
     }
     const target = this.resolveSafePath(cleanKey);
     await fs.mkdir(path.dirname(target), { recursive: true });
@@ -124,15 +134,22 @@ export class PrivateStorageService {
   async getObject(storageKey: string): Promise<Buffer> {
     const cleanKey = this.sanitizeKey(storageKey);
     if (this.s3Client && this.bucket) {
-      const resp = await this.s3Client.send(
-        new GetObjectCommand({ Bucket: this.bucket, Key: cleanKey }),
-      );
-      const chunks: Uint8Array[] = [];
-      const stream = resp.Body as AsyncIterable<Uint8Array>;
-      for await (const chunk of stream) {
-        chunks.push(chunk);
+      try {
+        const resp = await this.s3Client.send(
+          new GetObjectCommand({ Bucket: this.bucket, Key: cleanKey }),
+        );
+        const chunks: Uint8Array[] = [];
+        const stream = resp.Body as AsyncIterable<Uint8Array>;
+        for await (const chunk of stream) {
+          chunks.push(chunk);
+        }
+        return Buffer.concat(chunks);
+      } catch {
+        throw new ServiceUnavailableException('Cloud media storage is temporarily unavailable.');
       }
-      return Buffer.concat(chunks);
+    }
+    if (this.isProduction) {
+      throw new ServiceUnavailableException('Cloud media storage is not configured in production.');
     }
     const target = this.resolveSafePath(cleanKey);
     return fs.readFile(target);
@@ -144,6 +161,9 @@ export class PrivateStorageService {
       await this.s3Client
         .send(new DeleteObjectCommand({ Bucket: this.bucket, Key: cleanKey }))
         .catch(() => undefined);
+      return;
+    }
+    if (this.isProduction) {
       return;
     }
     const target = this.resolveSafePath(cleanKey);

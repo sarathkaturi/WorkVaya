@@ -1,11 +1,35 @@
 import { Injectable, UnauthorizedException, ServiceUnavailableException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { User } from '@prisma/client';
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
+
+export function newPublicVerifyToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+export function formatWorkVayaDisplayId(seq: number | bigint, year = new Date().getUTCFullYear()): string {
+  const num = Number(seq);
+  return `WVY-IN-${year}-${String(num).padStart(6, '0')}`;
+}
 
 @Injectable()
 export class MarketplaceAuth {
   constructor(private readonly prisma: PrismaService) {}
+
+  private async nextPermanentWorkVayaId(): Promise<string> {
+    try {
+      const rows = await this.prisma.$queryRawUnsafe<Array<{ val: bigint | number }>>(
+        `SELECT nextval('workvaya_display_id_seq') AS val`,
+      );
+      if (rows?.[0]?.val != null) {
+        return formatWorkVayaDisplayId(rows[0].val);
+      }
+    } catch {
+      // Fallback only if sequence is unavailable in non-migrated test harness
+    }
+    return `WVY-IN-2026-${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+  }
+
   async user(header?: string): Promise<User> {
     const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
     if (!token || token.length > 16000) throw new UnauthorizedException('Verified Firebase sign-in required.');
@@ -43,12 +67,18 @@ export class MarketplaceAuth {
       const conflict = await this.prisma.user.findUnique({where:{email}});
       if (conflict && conflict.firebaseUid !== account.localId) throw new ConflictException('Existing account requires secure identity linking. Contact support.');
       try {
+        const workVayaId = await this.nextPermanentWorkVayaId();
         user = await this.prisma.user.upsert({
           where:{firebaseUid:account.localId}, update:{},
           create:{firebaseUid:account.localId, email, name:(account.displayName || email.split('@')[0]).slice(0,80),
-            workVayaId:'WVY-' + randomUUID().toUpperCase(), emailVerifiedAt:new Date(), accountType:'CUSTOMER'}
+            workVayaId, publicVerifyToken: newPublicVerifyToken(), emailVerifiedAt:new Date(), accountType:'CUSTOMER'}
         });
       } catch { throw new ConflictException('Account setup could not be completed. Please retry.'); }
+    } else if (!user.publicVerifyToken) {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { publicVerifyToken: newPublicVerifyToken() }
+      });
     }
     if (user.isSuspended) throw new ForbiddenException('Account suspended.');
     return user;

@@ -11,24 +11,70 @@ export function price(value:unknown):number {
   if(typeof value!=='number'||!Number.isFinite(value)||value<=0||value>1000000||Math.abs(value*100-Math.round(value*100))>0.00001) throw new BadRequestException('Enter a valid INR amount.');
   return value;
 }
-export function schedule(date:unknown,time:unknown) {
-  const d=required(date,'date',10), t=required(time,'time',5);
-  const parsed=new Date(d+'T'+t+':00+05:30');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)||!Number.isFinite(parsed.getTime())||
-     new Date(d+'T12:00:00Z').toISOString().slice(0,10)!==d||parsed.getTime()<Date.now()-60000) throw new BadRequestException('Select a valid future date and time (IST).');
-  return {date:d,time:t};
+export function istNow(nowMs = Date.now()): { date: string; minutes: number } {
+  const ist = new Date(nowMs + 330 * 60 * 1000);
+  const y = ist.getUTCFullYear();
+  const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(ist.getUTCDate()).padStart(2, '0');
+  return {
+    date: `${y}-${m}-${d}`,
+    minutes: ist.getUTCHours() * 60 + ist.getUTCMinutes(),
+  };
+}
+
+export function validateScheduleDate(date: unknown, nowMs = Date.now()): string {
+  const d = required(date, 'date', 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    throw new BadRequestException('Select a valid date (YYYY-MM-DD).');
+  }
+  const [y, m, day] = d.split('-').map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, day));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== day) {
+    throw new BadRequestException('Select a valid calendar date.');
+  }
+  const today = istNow(nowMs).date;
+  if (d < today) {
+    throw new BadRequestException('Previous dates cannot be selected.');
+  }
+  return d;
+}
+
+export function schedule(date: unknown, time: unknown, nowMs = Date.now()) {
+  const d = validateScheduleDate(date, nowMs);
+  const t = required(time, 'time', 5);
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t);
+  if (!m) {
+    throw new BadRequestException('Select a valid appointment time (HH:mm).');
+  }
+  const minutes = Number(m[1]) * 60 + Number(m[2]);
+  if (minutes < 9 * 60 || minutes > 21 * 60) {
+    throw new BadRequestException('Appointment time must be between 09:00 AM and 09:00 PM IST.');
+  }
+  const now = istNow(nowMs);
+  if (d === now.date && minutes <= now.minutes) {
+    throw new BadRequestException('Select a future appointment time for today (IST).');
+  }
+  return { date: d, time: t };
+}
+
+export function optionalSchedule(date: unknown, time: unknown, nowMs = Date.now()) {
+  const d = validateScheduleDate(date, nowMs);
+  if (time === undefined || time === null || String(time).trim() === '') {
+    return { date: d, time: '' };
+  }
+  return schedule(d, time, nowMs);
 }
 const categories=['HOME_SERVICES','ELECTRICAL_REPAIR','PLUMBING_REPAIR','CARPENTRY','PAINTING','AC_APPLIANCE','TRANSPORTATION','CLEANING','MECHANIC','PHOTOGRAPHY','COMPUTER_REPAIR','PROFESSIONAL','EDUCATION','HEALTH_WELLNESS','OTHER'];
 export function category(value:unknown):string { return typeof value==='string'&&categories.includes(value)?value:'OTHER'; }
-export function listing(row:ServiceListing & {provider:Pick<User,'name'>}) {
+export function listing(row:ServiceListing & {provider:Pick<User,'name'>}, photoUrls: string[] = []) {
   return {id:row.id,title:row.title,category:category(row.category),description:row.description,price:row.price,
     pricingType:row.pricingType, rating:0,reviewCount:0,providerId:row.providerId,providerName:row.provider.name,
-    providerVerified:false,location:row.location,distanceKm:0,estimatedDuration:row.estimatedDuration,isApproved:row.isActive,photoPaths:[]};
+    providerVerified:false,location:row.location,distanceKm:0,estimatedDuration:row.estimatedDuration,isApproved:row.isActive,photoPaths:photoUrls};
 }
 export function booking(row:Booking & {user:Pick<User,'name'>}) {
   return {id:row.id,serviceId:row.serviceId,serviceTitle:row.serviceTitle,customerId:row.userId,customerName:row.user.name,
     providerId:row.providerId,providerName:row.providerName,amount:row.amount,status:row.status.toUpperCase(),date:row.date,time:row.time,
-    address:row.address,notes:row.notes??'',paymentId:'',paymentMethod:'UNPAID',invoiceNumber:row.invoiceNumber,isQuotationRequest:false};
+    address:row.status==='SCHEDULED'||row.status==='CANCELLED'?'':row.address,notes:row.notes??'',paymentId:'',paymentMethod:'UNPAID',invoiceNumber:row.invoiceNumber,isQuotationRequest:false};
 }
 export function transition(current:string,next:string,isProvider:boolean,isCustomer:boolean):boolean {
   if(next==='CANCELLED') return (isProvider||isCustomer)&&['SCHEDULED','ACCEPTED'].includes(current);
