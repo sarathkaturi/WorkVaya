@@ -1,264 +1,481 @@
+# WORKVAYA – INSTALLATION PROCESS
+
+### Find Work. Offer Skills. Connect Communities.
+
+**Application:** WorkVaya  
+**Version:** 1.0.0  
+**Platform:** Android  
+**Release:** Initial Release  
+**APK File:** WorkVaya-v1.apk
+
+---
+
+## 1. Introduction
+
+WorkVaya is an Android application developed to connect customers, local service providers, job seekers and employers through a unified digital platform.
+
+This document explains how to download, install and use WorkVaya on an Android smartphone. It also provides instructions for developers who want to access and work with the source code.
+
+## 2. Download WorkVaya APK
+
+The official WorkVaya Android APK is published through GitHub Releases.
+
+### Official Download Link
+
+**[DOWNLOAD WORKVAYA V1.0.0 – ANDROID APK](https://github.com/sarathkaturi/WorkVaya/releases/latest)**
+
+### Application Details
+
+| Information | Details |
+|---|---|
+| Application Name | WorkVaya |
+| Version | 1.0.0 |
+| Platform | Android |
+| File Format | APK |
+| APK Filename | WorkVaya-v1.apk |
+| APK Size | Approximately 84.67 MiB |
+| Release Type | Initial Release |
+| Distribution | GitHub Releases |
+
+### Download Instructions
+
+1. Open the official WorkVaya GitHub Releases page.
+2. Select the latest available release.
+3. Scroll down to the Assets section.
+4. Find `WorkVaya-v1.apk`.
+5. Tap the APK filename.
+6. Wait until the download is completed.
+7. Open the downloaded file from your Downloads folder.
+
+**Official Release:**  
+https://github.com/sarathkaturi/WorkVaya/releases
+
+## 3. Android Installation Procedure
+
+Follow these steps to install WorkVaya on your Android smartphone.
+
+### Step 1: Download the APK
+
+1. Open Chrome or another browser on your Android device.
+2. Visit:
+
+   https://github.com/sarathkaturi/WorkVaya/releases/latest
+
+3. Locate `WorkVaya-v1.apk` under Assets.
+4. Download the APK.
+5. Wait for the download to finish.
+
+### Step 2: Allow Installation From the Download Source
+
+Android may restrict installation of applications downloaded outside the Google Play Store.
+
+If your device displays a security warning:
+
+1. Open the installation settings shown in the warning.
+2. Find the option called Install Unknown Apps or Allow From This Source.
+3. Select the browser or file manager used to download the APK.
+4. Enable permission for that source.
+5. Return to the downloaded APK.
+
+The settings location may differ depending on your Android version and smartphone manufacturer.
+
+**Security Note:** Only allow installation from a source you trust. You can disable this permission after installing WorkVaya.
+
+### Step 3: Install the Application
+
+1. Open your Downloads folder.
+2. Tap `WorkVaya-v1.apk`.
+3. Review the installation prompt.
+4. Tap the Install option.
+5. Wait for Android to complete the installation.
+
+### Step 4: Launch WorkVaya
+
+1. Tap Open after installation.
+2. Alternatively, find the WorkVaya icon in your application list.
+3. Tap the icon to launch the application.
+4. Follow the available application instructions.
+
+**Installation Successful!**
+
+WorkVaya is now installed on your Android smartphone.
+
+## 4. First-Time Application Usage
+
+After installation, users can explore the available application interfaces.
+
+### Step 1: Open the Application
+
+Launch WorkVaya using its application icon.
+
+### Step 2: Account Access
+
+Use the available registration or login interface to access your account.
+
+### Step 3: Complete Your Profile
+
+Provide the requested profile information and complete the applicable account requirements.
+
+### Step 4: Select a Workspace
+
+Explore the available workspaces:
+
+- Customer Workspace
+- Worker Workspace
+
+Users with both roles can switch between the available workspaces using the same account.
+
+### Step 5: Explore Application Features
+
+Customers can explore published services, post requirements and manage booking requests.
+
+Workers can publish services, discover nearby requirements and respond with quotations.
+
+Some screens and workflows may require a working backend connection or may contain demonstration data.
+
+## 5. System Requirements
+
+The following are general requirements for installing and using the application.
+
+| Requirement | Description |
+|---|---|
+| Device | Android smartphone |
+| Application Format | APK |
+| Storage | Sufficient available storage |
+| Internet Connection | Required for network-dependent features |
+| Location Services | Required for supported location-based features |
+| Permissions | Grant applicable application permissions |
+
+The exact minimum Android version and supported device architectures must be confirmed from the application's build configuration.
+
+## 6. Common Installation Issues and Solutions
+
+### Issue 1: App Not Installed
+
+**Possible reasons:**
+- Insufficient device storage.
+- Incompatible Android version.
+- Incompatible device architecture.
+- Existing application has a different signing certificate.
+- Incomplete or corrupted APK download.
+
+**Solution:**
+
+1. Check available device storage.
+2. Download the APK again from the official GitHub release.
+3. Verify that the download has completed.
+4. Check device compatibility.
+5. If an older version is installed, avoid uninstalling it unless you have considered the effect on its local data.
+
+### Issue 2: Installation Blocked
+
+**Solution:**
+
+1. Open Android Settings.
+2. Search for Install Unknown Apps.
+3. Select the browser or file manager used for downloading.
+4. Enable Allow From This Source temporarily.
+5. Retry installation.
+
+### Issue 3: Application Does Not Open
+
+**Solution:**
+
+1. Restart your smartphone.
+2. Open WorkVaya again.
+3. Check whether the APK is compatible with your Android device.
+4. If the problem continues, report the device model and Android version.
+
+### Issue 4: Login or Network Error
+
+**Possible reasons:**
+- Internet connection unavailable.
+- Backend server unavailable.
+- Firebase authentication configuration issue.
+- Incorrect application or server configuration.
+
+**Solution:**
+
+1. Check your internet connection.
+2. Retry the login operation.
+3. Verify backend service availability.
+4. Contact the development team if the issue continues.
+
+### Issue 5: Location Not Available
+
+**Solution:**
+
+1. Enable location services on your device.
+2. Grant the requested location permission.
+3. Check the selected area or PIN code.
+4. Use manual area selection if GPS is unavailable.
+
+## 7. Developer Installation – Accessing Source Code
+
+Developers can access the complete project repository through GitHub.
+
+### GitHub Repository
+
+https://github.com/sarathkaturi/WorkVaya
+
+### Step 1: Install Required Development Tools
+
+Install the tools needed for the relevant project components.
+
+| Software | Purpose |
+|---|---|
+| Android Studio | Android application development |
+| Android SDK | Android development environment |
+| JDK | Java and Kotlin build environment |
+| Git | Version control |
+| Node.js | Backend runtime |
+| npm | Backend package management |
+| PostgreSQL | Relational database |
+| Firebase Project | Authentication and Firebase services |
+
+Use versions compatible with the project's existing configuration.
+
+### Step 2: Clone the Repository
+
+Open PowerShell, Command Prompt or a terminal.
+
+Execute:
+
+```bash
+git clone https://github.com/sarathkaturi/WorkVaya.git
+```
+
+Navigate into the repository:
+
+```bash
+cd WorkVaya
+```
+
+### Step 3: Open the Android Project
+
+1. Launch Android Studio.
+2. Select Open.
+3. Browse to the cloned WorkVaya repository.
+4. Locate the Android project directory containing its Gradle settings.
+5. Open that directory.
+6. Allow Android Studio to synchronize the project.
+7. Install any required SDK components.
+8. Resolve any dependency or configuration errors.
+
+### Step 4: Configure Android Services
+
+Before running the application:
+
+1. Inspect the Android application configuration.
+2. Verify Firebase project configuration.
+3. Check the application package configuration.
+4. Verify the backend API base URL.
+5. Review required Android permissions.
+6. Confirm that the configured backend is accessible.
+
+Do not upload private credentials or API secrets to GitHub.
+
+### Step 5: Run the Android Application
+
+1. Connect an Android smartphone using USB debugging, or open an Android emulator.
+2. Select the appropriate application run configuration.
+3. Wait for Gradle synchronization to complete.
+4. Click Run in Android Studio.
+5. Select your connected device.
+6. Wait for the application to build and launch.
+
+### Step 6: Generate an APK
+
+To generate an APK through Android Studio:
+
+1. Open the Android project.
+2. Select Build from the menu.
+3. Select Build Bundle(s) / APK(s).
+4. Select Build APK(s).
+5. Wait for the build process to finish.
+6. Open the generated APK location using the build notification.
+
+The generated output directory depends on the selected build variant and Gradle configuration.
+
+## 8. Backend Setup
+
+WorkVaya uses a NestJS and TypeScript backend.
+
+The backend handles supported operations such as service listings, customer requirements, quotations and booking updates.
+
+### Step 1: Locate the Backend Project
+
+Open the cloned repository and identify the directory containing the backend `package.json`.
+
+Navigate to that directory in your terminal.
+
+### Step 2: Install Backend Dependencies
+
+For an npm-based backend, execute:
+
+```bash
+npm install
+```
+
+### Step 3: Configure Environment Variables
+
+Inspect the project's environment example file and backend configuration.
+
+Configure the required values, including:
+
+- PostgreSQL database connection.
+- Firebase authentication verification.
+- Backend port.
+- Storage configuration.
+- External service credentials.
+
+Create a local environment file using the project's documented configuration.
+
+Never commit `.env` files, passwords, private keys or service account credentials to GitHub.
+
+### Step 4: Configure the Database
+
+1. Install or access PostgreSQL.
+2. Configure the database connection.
+3. Inspect the Prisma schema.
+4. Review the existing database migrations.
+5. Follow the project's documented migration instructions.
+
+Do not reset or delete an existing production database during development setup.
+
+### Step 5: Start the Backend
+
+Check the backend `package.json` for the available scripts.
+
+Run the appropriate development command after completing the configuration.
+
+Verify that the backend starts successfully and connects to the database.
+
+## 9. Application Architecture
+
+WorkVaya uses the following technology architecture:
+
+```text
+             ANDROID USERS
+                   |
+                   v
+            WORKVAYA APP
+                   |
+             KOTLIN / COMPOSE
+                   |
+                   v
+            RETROFIT / OKHTTP
+                   |
+                   v
+               NESTJS API
+                   |
+               TYPESCRIPT
+                   |
+                   v
+               PRISMA ORM
+                   |
+                   v
+              POSTGRESQL
+                   |
+             ---------------
+             |             |
+             v             v
+          FIREBASE      STORAGE
+```
+
+The Android application communicates with the backend API for supported server-side operations.
+
+Firebase and storage services provide additional authentication, profile and media capabilities.
+
+## 10. Testing and Verification Checklist
+
+After installing or deploying WorkVaya, perform the following checks.
+
+### Android Application
+
+- [ ] APK downloads successfully.
+- [ ] APK installs successfully.
+- [ ] Application launches successfully.
+- [ ] Login and registration interfaces open.
+- [ ] Customer workspace opens.
+- [ ] Worker workspace opens.
+- [ ] Workspace switching works.
+- [ ] Profile information can be accessed.
+- [ ] Location permission handling works.
+
+### Customer Features
+
+- [ ] Published services can be searched.
+- [ ] Service details are displayed.
+- [ ] Price and duration are visible.
+- [ ] Booking requests can be submitted.
+- [ ] Customer requirements can be posted.
+- [ ] Quotations can be compared.
+- [ ] Booking status is displayed correctly.
+
+### Worker Features
+
+- [ ] Worker profile can be accessed.
+- [ ] Services can be published.
+- [ ] Direct booking requests can be viewed.
+- [ ] Nearby requirements can be discovered.
+- [ ] Quotations can be submitted.
+- [ ] Booking requests can be accepted or declined.
+
+### Additional Verification
+
+- [ ] Profile photo upload works.
+- [ ] Profile photo is restored after signing in on another device.
+- [ ] QR verification works on a second device.
+- [ ] QR regeneration invalidates the previous verification link.
+- [ ] Booking and quotation results are consistent across two accounts.
+
+Record successful and unsuccessful tests separately. Do not mark a feature as verified until the corresponding test has been completed.
+
+## 11. Important Project Information
+
+WorkVaya V1.0.0 is an Android prototype focused on local service discovery, quotations and bookings.
+
+The wider application includes employment and additional community-service interfaces.
+
+Some screens may use demonstration data, and not all workflows are necessarily connected to a live backend.
+
+The revised V1 scope focuses on the Android local-services marketplace.
+
+The following features are outside the revised V1 scope:
+
+- Online payments.
+- Public work portfolios.
+- Web marketplace.
+
+Live media storage, QR regeneration and complete end-to-end deployment behavior require further verification.
+
+## 12. Support and Project Links
+
+For application downloads, source code and project updates, use the following official links.
+
+**GitHub Repository:**
+
+https://github.com/sarathkaturi/WorkVaya
+
+**Latest Android APK:**
+
+https://github.com/sarathkaturi/WorkVaya/releases/latest
+
+**All Releases:**
+
+https://github.com/sarathkaturi/WorkVaya/releases
+
+---
+
 # WORKVAYA
 
-### Connecting People, Skills and Opportunities
+### Find Work. Offer Skills. Connect Communities.
 
-WORKVAYA is an Android application designed to connect job seekers, employers, local workers, service providers and customers through a single digital platform.
+Developed as a Community Service Project (216CSE4221).
 
-Developed as a Community Service Project (CSP) at Kalasalingam Academy of Research and Education.
+**Institution:** Kalasalingam Academy of Research and Education
 
----
+**Department:** Computer Science and Engineering
 
-## Download the Application
-
-[Download WORKVAYA APK](./apk/WORKVAYA.apk)
-
----
-
-## About the Project
-
-WORKVAYA aims to make employment opportunities and everyday services easily accessible to everyone.
-
-Instead of using multiple applications to search for jobs, hire workers or book services, users can explore different opportunities through a single application.
-
-The project mainly focuses on supporting local workers, unemployed people, small businesses and users from rural and urban areas.
-
----
-
-## Problem Statement
-
-- Difficulty in finding suitable job opportunities.
-- Limited visibility for local workers and service providers.
-- Dependency on personal contacts to find workers.
-- Requirement of multiple applications for different services.
-- Difficulty in using complicated applications.
-- Language barriers faced by some users.
-
----
-
-## Proposed Solution
-
-WORKVAYA provides a common digital platform where users can discover jobs, offer their skills, request services and manage their activities through a simple interface.
-
----
-
-## Key Features
-
-- User registration and login interface.
-- Unified user identity and profile.
-- Job search and applications.
-- Local service discovery.
-- Service booking and management.
-- Customer and service provider dashboards.
-- Platform staff dashboard.
-- Chat and notification interfaces.
-- Digital identity interface.
-- Regional language options.
-- Rural mode.
-- Opportunity Radar.
-- AI Concierge interface.
-- Universal shopping cart.
-- Learning and skill development.
-- Portfolio and certification management.
-- Wallet and transaction interface.
-
----
-
-## User Roles
-
-| User Role | Responsibilities |
-|---|---|
-| Customer | Search jobs, explore services and submit requests |
-| Partner | Offer services, post opportunities and manage requests |
-| Platform Staff | Review access requests and manage platform activities |
-
----
-
-## Service Categories
-
-WORKVAYA includes 14 major service categories:
-
-1. Transport and Mobility
-2. Food and Dining
-3. Grocery and Essentials
-4. Delivery and Logistics
-5. Shopping and Marketplace
-6. Home and Maintenance
-7. Travel and Accommodation
-8. Jobs and Recruitment
-9. Personal Care and Wellness
-10. Freelance and Professional Services
-11. Education and Learning
-12. Healthcare Discovery and Appointments
-13. Events and Entertainment
-14. Business Services
-
----
-
-## Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Kotlin | Android application development |
-| Jetpack Compose | User interface development |
-| Material 3 | Application design |
-| Android Studio | Development and testing |
-| Retrofit | API communication |
-| OkHttp | Network communication |
-| Node.js | Backend runtime |
-| NestJS | Backend development |
-| TypeScript | Backend programming |
-| PostgreSQL | Database management |
-| Prisma | Database connectivity |
-| Redis | Supporting backend infrastructure |
-| Docker | Backend environment setup |
-| GitHub | Source code management |
-
----
-
-## System Architecture
-
-    Customer / Partner / Platform Staff
-                     |
-                     v
-           WORKVAYA Android App
-                     |
-                     v
-         Application Logic / Repository
-                     |
-                     v
-                Backend API
-                     |
-                     v
-           PostgreSQL Database
-
-The current Android prototype also uses local demonstration data
-for several features.
-
----
-
-## Application Workflow
-
-1. Download and install the application.
-2. Open WORKVAYA.
-3. Select the appropriate account type.
-4. Set up the user profile.
-5. Explore available jobs or services.
-6. Apply for a job or request a service.
-7. View and manage activities.
-8. Communicate and receive updates.
-
----
-
-## Installation Guide
-
-1. Download the WORKVAYA APK from this repository.
-2. Open the downloaded APK on an Android smartphone.
-3. If prompted, allow installation from the trusted download source.
-4. Install the application.
-5. Open WORKVAYA and explore its features.
-
-Note: Internet access and backend configuration may be required
-for network-dependent features.
-
----
-
-## Project Structure
-
-    WORKVAYA/
-    |
-    |-- app/
-    |   |-- src/
-    |   |-- build.gradle.kts
-    |
-    |-- backend/
-    |   |-- src/
-    |   |-- prisma/
-    |   |-- package.json
-    |
-    |-- gradle/
-    |-- docs/
-    |-- apk/
-    |   |-- WORKVAYA.apk
-    |
-    |-- README.md
-
----
-
-## Community Benefits
-
-- Helps people discover employment opportunities.
-- Supports local workers and small businesses.
-- Makes everyday services easier to discover.
-- Reduces dependency on personal contacts.
-- Encourages digital accessibility.
-- Provides regional language options.
-- Supports skill development and professional growth.
-
----
-
-## Current Project Status
-
-WORKVAYA is an Android application prototype with multiple
-employment and community service workflows.
-
-Several features currently use demonstration data. Complete live
-backend integration, identity verification, payment processing,
-real-time communication and AI functionality require further
-integration and testing.
-
----
-
-## Future Scope
-
-- Complete real-time backend integration.
-- Secure OTP and identity verification.
-- Live location-based service discovery.
-- Online payment integration.
-- Improved AI-based recommendations.
-- Improved regional language support.
-- Community field testing.
-- Web and iOS application development.
-- Public deployment.
-
----
-
-## Project Team
-
-| Name |
-|---|
-| V. Hemanth Chowdary |
-| K. Sarath Kumar |
-| Y. Tharun Kumar |
-| M. Bala Maruthi |
-
-### Project Guide
-
-Dr. K. S. Kannan
-
-### Institution
-
-Department of Computer Science and Engineering  
-School of Computing  
-Kalasalingam Academy of Research and Education
-
-### Course
-
-Community Service Project (216CSE4221)
-
-### Academic Year
-
-2026–2027
-
----
-
-## Disclaimer
-
-This application is developed for academic and community service
-purposes. Prototype data and simulated transactions should not
-be treated as real-world service transactions.
-
----
-
-## WORKVAYA
-
-Find Work. Offer Skills. Connect Communities.
+**Academic Year:** 2026–2027
