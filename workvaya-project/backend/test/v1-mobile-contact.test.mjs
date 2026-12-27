@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ContactController } from '../dist/contact/contact.controller.js';
 import { DigitalIdController } from '../dist/digital-id/digital-id.controller.js';
+import { MediaService } from '../dist/media/media.service.js';
 import { PrivateStorageService } from '../dist/media/storage.service.js';
 
 function mockRes() {
@@ -211,4 +212,51 @@ test('Manual mobile save validates 10-digit Indian number, never marks verified,
 
   const callInfo = await ctrl.getBookingContact('Bearer t', 'b-acc');
   assert.equal(callInfo.callUri, 'tel:+919876543211');
+});
+
+test('MediaService listAuthorized isolates PROFILE_AVATAR strictly by authenticated user avatarMediaId and ownerId', async () => {
+  const users = new Map([
+    ['u-a', { id: 'u-a', avatarMediaId: 'med-a' }],
+    ['u-b', { id: 'u-b', avatarMediaId: 'med-b' }],
+    ['u-c', { id: 'u-c', avatarMediaId: null }],
+  ]);
+  const assets = [
+    { id: 'med-a', ownerId: 'u-a', purpose: 'PROFILE_AVATAR', status: 'ACTIVE', visibility: 'PUBLIC_PROFILE', createdAt: new Date('2026-12-27T10:00:00Z') },
+    { id: 'med-b', ownerId: 'u-b', purpose: 'PROFILE_AVATAR', status: 'ACTIVE', visibility: 'PUBLIC_PROFILE', createdAt: new Date('2026-12-27T11:00:00Z') },
+  ];
+  const prisma = {
+    user: {
+      findUnique: async ({ where }) => users.get(where.id) || null,
+    },
+    mediaAsset: {
+      findMany: async ({ where }) =>
+        assets.filter(
+          (a) =>
+            (!where.id || a.id === where.id) &&
+            (!where.ownerId || a.ownerId === where.ownerId) &&
+            (!where.purpose || a.purpose === where.purpose) &&
+            (!where.status || a.status === where.status) &&
+            (!where.visibility || a.visibility === where.visibility),
+        ),
+    },
+  };
+  const svc = new MediaService(prisma, new PrivateStorageService());
+
+  const listA = await svc.listAuthorized({ userId: 'u-a', accountType: 'PARTNER' }, undefined, 'PROFILE_AVATAR');
+  const listB = await svc.listAuthorized({ userId: 'u-b', accountType: 'CUSTOMER' }, undefined, 'PROFILE_AVATAR');
+  const listC = await svc.listAuthorized({ userId: 'u-c', accountType: 'CUSTOMER' }, undefined, 'PROFILE_AVATAR');
+
+  assert.deepEqual(listA.map((x) => x.id), ['med-a']);
+  assert.deepEqual(listB.map((x) => x.id), ['med-b']);
+  assert.deepEqual(listC, []);
+
+  // Updating Account A's avatar never affects Account B or Account C
+  assets.push({ id: 'med-a2', ownerId: 'u-a', purpose: 'PROFILE_AVATAR', status: 'ACTIVE', visibility: 'PUBLIC_PROFILE', createdAt: new Date('2026-12-27T12:00:00Z') });
+  users.get('u-a').avatarMediaId = 'med-a2';
+  const listA2 = await svc.listAuthorized({ userId: 'u-a', accountType: 'PARTNER' }, undefined, 'PROFILE_AVATAR');
+  const listB2 = await svc.listAuthorized({ userId: 'u-b', accountType: 'CUSTOMER' }, undefined, 'PROFILE_AVATAR');
+  const listC2 = await svc.listAuthorized({ userId: 'u-c', accountType: 'CUSTOMER' }, undefined, 'PROFILE_AVATAR');
+  assert.deepEqual(listA2.map((x) => x.id), ['med-a2']);
+  assert.deepEqual(listB2.map((x) => x.id), ['med-b']);
+  assert.deepEqual(listC2, []);
 });

@@ -183,10 +183,30 @@ export class MediaService {
   }
 
   async listAuthorized(actor: AuthPrincipal, entityRef?: string, purpose?: MediaPurpose) {
+    if (purpose === MediaPurpose.PROFILE_AVATAR) {
+      const owner = await this.prisma.user.findUnique({
+        where: { id: actor.userId },
+        select: { avatarMediaId: true },
+      });
+      if (!owner?.avatarMediaId) {
+        return [];
+      }
+      return this.prisma.mediaAsset.findMany({
+        where: {
+          id: owner.avatarMediaId,
+          ownerId: actor.userId,
+          purpose: MediaPurpose.PROFILE_AVATAR,
+          status: MediaStatus.ACTIVE,
+          visibility: MediaVisibility.PUBLIC_PROFILE,
+        },
+        take: 1,
+      });
+    }
     const isStaff = actor.accountType === AccountType.PLATFORM_STAFF;
     const records = await this.prisma.mediaAsset.findMany({
       where: {
         status: MediaStatus.ACTIVE,
+        ...(isStaff ? {} : { ownerId: actor.userId }),
         ...(entityRef ? { entityRef } : {}),
         ...(purpose ? { purpose } : {}),
       },

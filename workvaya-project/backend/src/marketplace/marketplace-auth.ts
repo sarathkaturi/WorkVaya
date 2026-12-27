@@ -81,19 +81,6 @@ export class MarketplaceAuth {
       });
     }
     if (user.isSuspended) throw new ForbiddenException('Account suspended.');
-    const rawPhone = typeof account.phoneNumber === 'string' ? account.phoneNumber.trim() : '';
-    if (/^\+[1-9]\d{7,14}$/.test(rawPhone) && (user.phone !== rawPhone || !user.phoneVerifiedAt)) {
-      const phoneHolder = await this.prisma.user.findUnique({ where: { phone: rawPhone } });
-      if (!phoneHolder || phoneHolder.id === user.id) {
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: {
-            phone: rawPhone,
-            phoneVerifiedAt: user.phone === rawPhone && user.phoneVerifiedAt ? user.phoneVerifiedAt : new Date(),
-          },
-        });
-      }
-    }
     return user;
   }
   provider(user: User) {
