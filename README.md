@@ -1,4 +1,4 @@
-# WORKVAYA
+# WorkVaya
 
 ### Find Work. Offer Skills. Connect Communities.
 
@@ -7,169 +7,273 @@
 ![Android](https://img.shields.io/badge/Platform-Android-green?logo=android)
 ![Version](https://img.shields.io/badge/Version-1.0.0-blue)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Android-purple?logo=kotlin)
-![GitHub](https://img.shields.io/badge/GitHub-Public-black?logo=github)
+![License](https://img.shields.io/badge/Project-Academic-orange)
 
-[![Download APK](https://img.shields.io/badge/Download-WorkVaya%20APK-brightgreen?style=for-the-badge&logo=android)](https://github.com/sarathkaturi/WorkVaya/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-WorkVaya%20APK-brightgreen?style=for-the-badge&logo=android)](https://github.com/sarathkaturi/WorkVaya/releases/download/v1.0.0/WorkVaya-v1.apk)
 
-[GitHub Repository](https://github.com/sarathkaturi/WorkVaya) | [Download Latest Release](https://github.com/sarathkaturi/WorkVaya/releases/latest) | [Installation Guide](Installation%20Process.md)
+[Download Application](https://github.com/sarathkaturi/WorkVaya/releases/latest) | [Installation Guide](Installation%20Process.md) | [View Releases](https://github.com/sarathkaturi/WorkVaya/releases)
 
 ---
 
 ## About WorkVaya
 
-**WorkVaya** is an Android-based digital platform designed to connect customers, local service providers, job seekers and employers through a unified application.
+WorkVaya is an Android application that connects customers with nearby skilled workers and local service providers.
 
-The main objective is to make local employment opportunities and everyday services easier to discover and access.
+People often find it difficult to locate reliable workers for everyday services such as electrical repairs, plumbing, appliance maintenance and cleaning. At the same time, many skilled workers depend on personal contacts and recommendations to find work.
 
-WorkVaya provides two ways to arrange local services:
+WorkVaya brings these users together through a single application. Customers can discover services, post their requirements, receive quotations and book appointments. Workers can showcase their skills, find nearby opportunities and manage their bookings.
 
-1. **Find Services:** Customers can discover published services, compare prices and durations, and request bookings.
-2. **Post a Requirement:** Customers can describe a service they need and receive quotations from nearby eligible workers.
+The application also provides a foundation for employment-related services and community development.
 
-Users can switch between Customer and Worker workspaces using a single account.
+WorkVaya was developed as a Community Service Project (CSP) at Kalasalingam Academy of Research and Education.
 
-Developed as a Community Service Project (CSP) at Kalasalingam Academy of Research and Education.
+---
 
-## The Problem We Aim to Solve
+## Project Objectives
 
-People often depend on personal contacts and recommendations to find workers or employment opportunities.
+- Make local services easier to discover and access.
+- Help skilled workers find nearby work opportunities.
+- Improve communication between customers and workers.
+- Provide transparency in service pricing and quotations.
+- Simplify appointment scheduling and booking management.
+- Support digital participation among local communities.
+- Provide convenient payment options for completed services.
 
-For example:
-
-- A customer may know a mechanic who repairs air conditioners but may not know that the same person can repair plumbing problems.
-- Skilled workers may not have enough visibility to reach nearby customers.
-- Customers may find it difficult to compare service prices and estimated completion times.
-- Job seekers may struggle to discover relevant employment opportunities.
-
-WorkVaya aims to reduce these difficulties by bringing local service discovery and employment-related interfaces together in one application.
+---
 
 ## Key Features
 
 ### 1. Customer Workspace
 
-- Discover available local services.
-- Search published services.
-- View provider information.
-- Compare prices and estimated durations.
-- Request service appointments.
-- Post requirements for services that are not listed.
-- Compare quotations from eligible workers.
-- View booking information and status.
+- Discover nearby services and service providers.
+- Search and filter available services.
+- View worker profiles and service details.
+- Compare service prices and estimated durations.
+- Post service requirements with an expected budget.
+- Receive and compare quotations from workers.
+- Schedule appointments and manage bookings.
+- View payment history and receipts.
 
 ### 2. Worker Workspace
 
-- Create and manage worker profiles.
+- Create and manage a worker profile.
+- Add professional skills and service information.
 - Publish services with pricing and estimated duration.
-- Receive direct booking requests.
 - Discover nearby customer requirements.
-- Submit quotations for customer requests.
-- Manage booking responses.
-- Maintain worker account information.
+- Submit quotations for available work.
+- Accept or decline booking requests.
+- Manage ongoing and completed appointments.
+- View earnings and payment history.
 
 ### 3. Unified User Account
 
-- One account for multiple workspaces.
-- Switch between Customer and Worker roles.
-- Maintain a unified identity.
-- Restore workspace selection.
-- Access role-specific dashboards.
+- Google Sign-In and email-based authentication.
+- Customer and Worker workspace switching.
+- Access to both workspaces through a single account.
+- Account-specific profile photographs.
+- Cloud-based profile storage.
+- Account recovery and profile management.
 
-### 4. Location-Based Discovery
+### 4. Location-Based Service Discovery
 
-- GPS-based location discovery.
-- Location permission support.
-- PIN code and manual area selection.
-- Nearby service requirement discovery.
-- Approximate location-based matching.
+- GPS-based location detection.
+- Manual location selection.
+- PIN code and area-based matching.
+- Adjustable search radius.
+- Nearby worker and service discovery.
+- Protection of exact customer addresses in public requests.
 
 ### 5. Digital Identity
 
-- Permanent WorkVaya user identity.
-- Digital ID interface.
-- QR-based identity verification interface.
-- Account and profile information.
+Every eligible user can access a WorkVaya Digital ID containing account information and a unique QR code.
 
-### 6. Employment and Community Services
+- Unique WorkVaya ID.
+- User name and profile photograph.
+- Account role.
+- Scannable QR code.
+- Account status and membership date.
+- Digital ID download and sharing.
+- QR code regeneration.
+- Privacy controls for public profile sharing.
 
-The wider application includes interfaces and navigation categories for employment, recruitment, learning and other community services.
+The Digital ID allows users to check WorkVaya account information. It does not represent government-issued identity verification.
 
-Some of these areas may use demonstration data or prototype screens and require separate verification.
+### 6. Appointment Scheduling
+
+- Interactive calendar for date selection.
+- Date-only service requests and quotations.
+- Appointment scheduling between 9:00 AM and 9:00 PM IST.
+- Prevention of past-date and elapsed-time bookings.
+- Appointment confirmation and status tracking.
+
+### 7. Customer and Worker Communication
+
+- Mobile number management.
+- Contact sharing with user consent.
+- Direct phone dialer integration.
+- Call Worker and Call Customer options.
+- Navigation assistance for workers.
+- Restricted contact access during eligible bookings.
+
+### 8. Payments and Earnings
+
+WorkVaya supports direct payments between customers and service providers.
+
+- Dynamic UPI QR code generation.
+- Payment amount based on the confirmed booking price.
+- Direct payment through compatible UPI applications.
+- Cash payment support.
+- Manual payment confirmation by workers.
+- Downloadable payment receipts.
+- Payment and earnings history.
+
+Payments are made directly to the service provider. WorkVaya does not hold customer funds or deduct commissions in V1.
+
+Workers must verify that they have received the payment before confirming it in the application.
+
+### 9. Notifications
+
+- Booking updates.
+- Service request updates.
+- Quotation notifications.
+- Payment confirmation updates.
+- Account-related notifications.
+
+### 10. Employment and Community Services
+
+WorkVaya includes interfaces for employment opportunities and additional community services.
+
+The primary focus of Version 1 is the local service marketplace. Wider employment and recruitment workflows are planned for further development.
+
+---
 
 ## How WorkVaya Works
 
-### Journey 1: Book an Existing Service
+WorkVaya provides two ways for customers to find and book services.
 
-1. A worker publishes an available service.
-2. A customer opens Find Services.
-3. The customer searches for the required service.
-4. The application displays matching published services.
-5. The customer checks the price, duration and provider information.
-6. The customer submits a booking request.
-7. The worker accepts or declines the request.
-8. The customer views the booking status.
+### Method 1 — Book an Existing Service
 
-**Important:** Sending a booking request does not automatically confirm an appointment.
+1. A worker publishes a service with its price and estimated duration.
+2. The customer searches for the required service.
+3. The customer reviews the worker's profile and service details.
+4. The customer selects a suitable appointment date and time.
+5. The customer submits a booking request.
+6. The worker accepts or declines the request.
+7. Both users can communicate after booking acceptance, subject to contact sharing consent.
+8. The worker completes the service.
+9. The customer pays through UPI or cash.
+10. The worker confirms payment and a receipt becomes available.
 
-### Journey 2: Request an Unlisted Service
+### Method 2 — Post a Service Requirement
 
-1. A customer opens the service request section.
-2. The customer describes the required work.
-3. The customer provides a budget, preferred schedule and approximate area.
-4. Eligible nearby workers can discover the requirement.
-5. Workers submit quotations.
-6. The customer compares prices, durations and worker messages.
-7. The customer selects one quotation.
-8. The selected quotation determines the booking price.
+1. The customer selects Post a Request.
+2. The customer describes the required service.
+3. The customer enters an expected budget, preferred date and location.
+4. Nearby eligible workers discover the requirement.
+5. Interested workers submit quotations.
+6. The customer compares the available quotations.
+7. The customer selects a suitable quotation and confirms an appointment.
+8. A booking is created using the agreed quotation price.
+9. The service is completed and payment is made.
+10. The worker confirms receipt of payment.
+
+---
+
+## Example Use Case
+
+A customer needs an air conditioner repaired and has an expected budget of ₹400.
+
+The customer posts a service request through WorkVaya. Nearby AC technicians can view the request and submit quotations.
+
+The customer selects a suitable technician offering the service for ₹400 and confirms an appointment.
+
+After completing the service, the technician generates a payment QR code for ₹400. The customer scans the QR code using a compatible UPI application and authorizes the payment.
+
+The technician checks the received payment and confirms it in WorkVaya. Both users can then access the payment receipt.
+
+---
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Kotlin | Android development |
-| Jetpack Compose | Android user interface |
-| Material Design 3 | UI components |
+| Kotlin | Android application development |
+| Jetpack Compose | User interface development |
+| Material Design 3 | Application design components |
 | Retrofit | API communication |
 | OkHttp | Network communication |
 | Firebase Authentication | User authentication |
-| Firestore | Profile and workspace restoration |
-| NestJS | Backend framework |
-| Node.js | Backend runtime |
-| TypeScript | Backend programming |
+| Cloud Firestore | Profile and workspace restoration |
+| NestJS | Backend application framework |
+| Node.js | Backend runtime environment |
+| TypeScript | Backend development |
 | PostgreSQL | Relational database |
 | Prisma ORM | Database management |
-| Supabase Storage | Intended media storage |
-| Render | Backend hosting |
-| Git and GitHub | Version control |
+| Supabase Storage | Profile photograph storage |
+| MapLibre | Map and location interface |
+| ZXing | QR code generation |
+| UPI | Direct digital payments |
+| Render | Backend and database hosting |
+| Git and GitHub | Version control and application distribution |
+
+---
 
 ## System Architecture
 
-```text
-             WORKVAYA USERS
-                    |
-                    v
-           ANDROID APPLICATION
-                    |
-             KOTLIN / COMPOSE
-                    |
-                    v
-          RETROFIT / OKHTTP
-                    |
-                    v
-              NESTJS API
-                    |
-             TYPESCRIPT
-                    |
-                    v
-               PRISMA ORM
-                    |
-                    v
-              POSTGRESQL
-                    |
-                    v
-          FIREBASE / STORAGE
+```mermaid
+flowchart TD
+    A[Customer and Worker] --> B[WorkVaya Android Application]
+
+    B --> C[Firebase Authentication]
+    B --> D[Cloud Firestore]
+    B --> E[Retrofit and OkHttp]
+    B --> F[External UPI Applications]
+
+    E --> G[NestJS Backend API]
+
+    G --> C
+    G --> H[Prisma ORM]
+    G --> I[Supabase Storage]
+
+    H --> J[(PostgreSQL Database)]
 ```
 
-The Android application communicates with the backend API for supported server-side operations. Firebase and storage services provide additional authentication and data capabilities.
+The Android application provides the interface for customers and workers. Firebase handles user authentication, while Cloud Firestore supports profile and workspace restoration.
+
+The NestJS backend manages service listings, customer requirements, quotations, bookings and payment records. PostgreSQL stores application data, and Supabase Storage manages profile photographs.
+
+UPI transactions are completed through external payment applications.
+
+---
+
+## Application Workflow
+
+```mermaid
+flowchart TD
+    A[Open WorkVaya] --> B[Login or Register]
+    B --> C[Complete Profile]
+    C --> D{Select Workspace}
+
+    D -->|Customer| E[Find Services or Post a Request]
+    D -->|Worker| F[Publish Services or Submit Quotations]
+
+    E --> G[Booking and Appointment Confirmation]
+    F --> G
+
+    G --> H[Customer and Worker Communication]
+    H --> I[Service Completion]
+    I --> J{Payment Method}
+
+    J -->|UPI| K[Scan QR or Open UPI App]
+    J -->|Cash| L[Pay in Cash]
+
+    K --> M[Worker Confirms Payment]
+    L --> M
+
+    M --> N[Receipt and Payment History]
+```
+
+---
 
 ## Project Structure
 
@@ -177,130 +281,216 @@ The Android application communicates with the backend API for supported server-s
 WorkVaya/
 │
 ├── workvaya-project/
+│   │
 │   ├── app/
-│   │   └── Android application source
+│   │   └── src/
+│   │       ├── main/
+│   │       │   ├── java/
+│   │       │   ├── res/
+│   │       │   └── AndroidManifest.xml
+│   │       └── test/
 │   │
 │   ├── backend/
-│   │   └── Backend API source
+│   │   ├── src/
+│   │   ├── prisma/
+│   │   │   ├── migrations/
+│   │   │   └── schema.prisma
+│   │   ├── test/
+│   │   └── package.json
 │   │
-│   ├── database/
-│   │   └── Database resources
-│   │
-│   ├── docs/
-│   │   └── Project documentation
-│   │
-│   └── gradle/
-│       └── Gradle configuration
+│   ├── gradle/
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   └── gradlew.bat
 │
 ├── Installation Process.md
 └── README.md
 ```
 
+---
+
 ## Download and Installation
 
-### Android Users
+### Android Application
 
-1. Visit the official WorkVaya GitHub Releases page.
-2. Download `WorkVaya-v1.apk`.
-3. Open the downloaded APK.
-4. Allow installation from the trusted download source if Android requests permission.
-5. Tap Install.
-6. Open WorkVaya after installation.
-
-**APK Information**
-
-| Detail | Value |
+| Application Details | Information |
 |---|---|
-| Application | WorkVaya |
-| Version | 1.0.0 |
+| Application Name | WorkVaya |
+| Release Version | 1.0.0 |
 | Platform | Android |
-| File | WorkVaya-v1.apk |
-| Size | Approximately 84.67 MiB |
-| Release | Initial Release |
+| Minimum Android Version | Android 7.0 (API 24) |
+| File Format | APK |
+| File Name | WorkVaya-v1.apk |
+| File Size | Approximately 84.67 MiB |
+| Internet Connection | Required for online features |
+| Distribution | GitHub Releases |
 
-[DOWNLOAD WORKVAYA V1.0.0](https://github.com/sarathkaturi/WorkVaya/releases/latest)
+### Installation Steps
 
-For detailed instructions, see [Installation Process.md](Installation%20Process.md).
+1. Download the WorkVaya APK using the button below.
+2. Open the downloaded APK on your Android device.
+3. Allow installation from the trusted download source if requested.
+4. Tap Install and wait for the installation to complete.
+5. Open WorkVaya.
+6. Register or sign in to your account.
+7. Complete your profile and select your preferred workspace.
 
-### Developers
+[![Download WorkVaya](https://img.shields.io/badge/DOWNLOAD-WORKVAYA%20V1-success?style=for-the-badge&logo=android)](https://github.com/sarathkaturi/WorkVaya/releases/download/v1.0.0/WorkVaya-v1.apk)
 
-Clone the repository:
+For detailed installation instructions, refer to the [Installation Guide](Installation%20Process.md).
+
+---
+
+## Developer Setup
+
+### Prerequisites
+
+- Android Studio
+- Android SDK Platform 37
+- JDK 21
+- Git
+- Node.js and npm
+- PostgreSQL
+- Firebase project
+- Supabase Storage
+
+### Clone the Repository
 
 ```bash
 git clone https://github.com/sarathkaturi/WorkVaya.git
 ```
 
-Navigate into the repository:
+### Open the Project
 
 ```bash
-cd WorkVaya
+cd WorkVaya/workvaya-project
 ```
 
-Open the Android project in Android Studio and configure the required SDK, Gradle environment, Firebase services and backend settings.
+Open the project directory in Android Studio and allow Gradle to synchronize.
 
-Refer to the individual project configuration files before building or running the application.
+Configure the required Firebase services, Android SDK, development signing key and backend API settings.
 
-## Project Status
+### Build the Android Application
 
-**Current Release: V1.0.0**
+For Windows PowerShell:
 
-WorkVaya is an Android prototype focused on local service discovery, quoting and booking.
+```powershell
+.\gradlew.bat assembleDebug
+```
 
-Documented automated testing evidence includes:
+### Run Android Unit Tests
 
-- 33/33 Android tests reported as passing.
-- 10/10 backend tests reported as passing.
-- Temporary integration testing of service publishing, quotations and quotation selection.
+```powershell
+.\gradlew.bat testDebugUnitTest
+```
 
-These results describe software testing and do not establish that every feature works in the live deployment.
+### Backend Setup
 
-### Features Requiring Further Verification
+Navigate to the backend directory.
 
-- Live profile photo upload and storage.
-- QR code regeneration and verification.
-- Complete live backend integration.
-- End-to-end booking and quotation workflows using separate accounts.
-- Employment and other wider application workflows.
+```bash
+cd backend
+```
 
-Some interfaces may use demonstration data.
+Install the required dependencies.
 
-Online payments, a public work portfolio and a web marketplace are outside the revised V1 scope.
+```bash
+npm ci
+```
+
+Configure the environment variables using the provided `.env.example` as a reference.
+
+Generate the Prisma client.
+
+```bash
+npx prisma generate
+```
+
+Apply the database migrations to your configured development database.
+
+```bash
+npx prisma migrate deploy
+```
+
+Start the development server.
+
+```bash
+npm run start:dev
+```
+
+Additional configuration instructions are available in the [Installation Guide](Installation%20Process.md).
+
+---
+
+## Testing and Validation
+
+The following results were recorded during WorkVaya V1 development and testing.
+
+| Testing Component | Result |
+|---|---|
+| Android Unit Tests | 42/42 Passed |
+| Backend Automated Tests | 17/17 Passed |
+| Prisma Schema Validation | Passed |
+| Backend Build | Passed |
+| Android Debug Build | Passed |
+| Android Release Build | Passed |
+| APK Signature Verification | Passed |
+| Database Migrations | 5 Successfully Applied |
+| Physical Device Testing | Completed by the project team |
+
+Testing covered account management, workspace switching, service requests, quotations, appointment scheduling, media management, contact privacy and payment workflows.
+
+---
 
 ## Privacy and Security
 
-WorkVaya is designed with privacy considerations, including:
+WorkVaya includes the following privacy and security measures:
 
-- Approximate location for nearby service discovery.
-- Protection of exact customer addresses in public request feeds.
-- Sharing service addresses with the selected worker.
+- Firebase-based user authentication.
+- Account-specific profile photograph storage.
+- User consent for public profile photographs.
+- Restricted contact sharing between booking participants.
+- Protection of exact customer addresses in public service requests.
 - Server-side management of storage credentials.
-- Separate account and identity verification indicators.
+- Token-based Digital ID verification.
+- Separation of Digital ID and payment QR codes.
+- User-controlled privacy settings.
 
-Actual privacy and security behavior requires verification against the deployed application and backend.
+Sensitive credentials, private signing keys and production environment files are excluded from the public repository.
 
-## Future Scope
-
-- Improved employment and recruitment workflows.
-- Regional language support.
-- Enhanced accessibility.
-- Advanced location-based discovery.
-- Additional backend integrations.
-- Improved notifications and communication.
-- Further community field testing.
-- Web application development.
-- Additional identity verification capabilities.
+---
 
 ## Community Impact
 
-WorkVaya aims to support local communities by:
+WorkVaya aims to support local communities by making skilled workers and everyday services easier to discover.
 
-- Improving the discoverability of skilled workers.
-- Helping customers compare service offers.
-- Supporting access to employment information.
-- Connecting people with nearby service providers.
-- Encouraging digital participation in rural and urban communities.
+The platform is designed to:
 
-Community benefits must be evaluated through actual field observations and participant feedback.
+- Improve visibility for local workers.
+- Reduce dependence on personal referrals.
+- Help customers compare service quotations.
+- Simplify communication between customers and workers.
+- Encourage digital participation in rural and urban communities.
+- Support local employment opportunities.
+
+The actual social and economic impact of the application will be evaluated through field studies, user feedback and continued community participation.
+
+---
+
+## Future Scope
+
+- Advanced employment and recruitment services.
+- Regional language support.
+- In-app messaging.
+- Automated payment gateway integration.
+- Advanced worker verification.
+- Improved accessibility.
+- Customer ratings and reviews.
+- Intelligent service recommendations.
+- Web-based application.
+- Wider community deployment and testing.
+
+---
 
 ## Project Team
 
@@ -326,28 +516,34 @@ School of Computing
 
 **Academic Year:** 2026–2027
 
+---
+
 ## Disclaimer
 
 WorkVaya is developed for academic and community service purposes.
 
-This release is an Android prototype. Certain interfaces and workflows may use demonstration data or require additional server-side verification.
+Version 1 focuses on local service discovery, quotations, appointments and direct payments. Some additional employment and community-service interfaces may contain demonstration data or require further development.
 
-Do not treat demonstration transactions, simulated records or unverified features as real-world completed services or payments.
-
-## Connect With Us
-
-- [GitHub Repository](https://github.com/sarathkaturi/WorkVaya)
-- [All Releases](https://github.com/sarathkaturi/WorkVaya/releases)
-- [Download Latest APK](https://github.com/sarathkaturi/WorkVaya/releases/latest)
+UPI transactions are processed through external payment applications. WorkVaya records payment acknowledgements based on worker confirmation and does not independently verify bank settlement.
 
 ---
 
-### WORKVAYA
+## Important Links
+
+- [GitHub Repository](https://github.com/sarathkaturi/WorkVaya)
+- [Download WorkVaya APK](https://github.com/sarathkaturi/WorkVaya/releases/download/v1.0.0/WorkVaya-v1.apk)
+- [Installation Guide](Installation%20Process.md)
+- [Latest Release](https://github.com/sarathkaturi/WorkVaya/releases/latest)
+- [All Releases](https://github.com/sarathkaturi/WorkVaya/releases)
+
+---
+
+<div align="center">
+
+### WorkVaya
 
 **Find Work. Offer Skills. Connect Communities.**
 
-Developed as a Community Service Project (216CSE4221).
+Developed as a Community Service Project at Kalasalingam Academy of Research and Education.
 
-Kalasalingam Academy of Research and Education  
-Department of Computer Science and Engineering  
-Academic Year 2026–2027
+</div>
